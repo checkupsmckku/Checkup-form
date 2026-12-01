@@ -1198,6 +1198,10 @@
   .cu-foot-docs { display: inline-grid; grid-template-columns: auto auto; column-gap: 10mm; row-gap: 1px; }
   .cu-foot-name { text-align: left; }
   .cu-foot-n { text-align: right; justify-self: end; }
+  .cu-foot-gyn { margin-top: 2mm; } /* รอบ 156: ส่งตรวจนรีเวช ท้ายรายชื่อเก็บข้อมูล */
+  .cu-foot-gyn-head { font-weight: 700; margin-bottom: 2px; }
+  .cu-foot-gyn-name { text-align: left; padding-left: 4mm; }
+  .cu-foot-gyn-n { text-align: right; justify-self: end; }
 
   @media print {
     header.topbar, .no-print { display: none !important; }
@@ -12984,6 +12988,25 @@ function cuWideFootHtml_(rows, cancelledCount) {
   }).join('');
   return '<div class="cu-foot-block"><div class="cu-foot-head">' + escHtml(head) + '</div>' + (docs ? '<div class="cu-foot-docs">' + docs + '</div>' : '') + '</div>';
 }
+/* รอบ 156 (เจ้าของ 2026-12-01): ใบ "รายชื่อเก็บข้อมูล" (CU_PRINT_MODE 'data') ต่อท้ายแถวรวมด้วย "ส่งตรวจนรีเวช N ราย" + แยกชนิด
+   นับจาก rows ทั้งวัน (ไม่ตามคำค้น · ไม่นับแถวยกเลิก เหมือนบรรทัดรวม) เฉพาะแถวที่ isPelvicChosen_ · ชนิดที่ 0 ไม่แสดง
+   ⚠ class แยก (cu-foot-gyn-*) ห้ามใช้ .cu-foot-name/.cu-foot-n — เทสต์/ผู้อ่านเดิมนับชื่อแพทย์จาก class นั้น */
+var CU_GYN_FOOT_ORDER_ = ['Pap smear', 'Thinprep', 'Thinprep + HPV'];
+function cuGynFootHtml_(rows) {
+  var by = {}, extra = [], n = 0;
+  rows.forEach(function (rec) {
+    if (!rec || !isPelvicChosen_(rec.pelvic)) return;
+    n++;
+    var lb = pelvicTypeLabel(rec) || 'ไม่ระบุชนิด';
+    if (!by[lb]) { by[lb] = 0; if (CU_GYN_FOOT_ORDER_.indexOf(lb) === -1) extra.push(lb); }
+    by[lb]++;
+  });
+  var items = CU_GYN_FOOT_ORDER_.concat(extra).filter(function (lb) { return by[lb] > 0; }).map(function (lb) {
+    return '<span class="cu-foot-gyn-name">' + escHtml(lb) + '</span><span class="cu-foot-gyn-n">' + by[lb] + ' ราย</span>';
+  }).join('');
+  return '<div class="cu-foot-block cu-foot-gyn"><div class="cu-foot-gyn-head">ส่งตรวจนรีเวช ' + n + ' ราย</div>' +
+    (items ? '<div class="cu-foot-docs cu-foot-gyn-list">' + items + '</div>' : '') + '</div>';
+}
 
 var CU_PRINT_MODE = ''; // รอบ 103: '' = จอ · 'sign' = ใบเซ็นรับผลตรวจ · 'data' = รายชื่อเก็บข้อมูล (ตั้งเฉพาะช่วงพิมพ์ด้วยปุ่ม — cuPrintAs_ / cuEndPrintMode_)
 function renderCheckupTable(records, dateStr) {
@@ -13066,7 +13089,7 @@ function renderCheckupTable(records, dateStr) {
   });
 
   // รอบ 28 (W7): แถวท้าย = "รวม N คน" อย่างเดียว ไม่มียอดเงิน (checkupFootText(rows) ไม่ส่ง totalMoney)
-  html += '<tr class="sp-total"><td colspan="' + cuCols + '">' + ((cuWide || cuData) ? cuWideFootHtml_(rows, cancelledSlots.length) : escHtml(checkupTableFootText_(rows, cancelledSlots.length))) + '</td></tr>'; // รอบ 67: + " · ยกเลิก K คิว"
+  html += '<tr class="sp-total"><td colspan="' + cuCols + '">' + ((cuWide || cuData) ? cuWideFootHtml_(rows, cancelledSlots.length) + (cuData ? cuGynFootHtml_(rows) : '') :escHtml(checkupTableFootText_(rows, cancelledSlots.length))) + '</td></tr>'; // รอบ 67: + " · ยกเลิก K คิว"
   html += '</tbody></table></div>';
   html += checkupExtraSummaryHtml(rows); // นอกตาราง (no-print) — ห้ามเอากลับไปต่อท้าย checkupFootText() ในแถว <tr> ข้างบน
   wrap.innerHTML = html;
