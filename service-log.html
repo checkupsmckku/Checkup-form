@@ -731,6 +731,17 @@
 
   /* รอบ 108: แถบเตือน "พบแพทย์แล้ว ยังไม่บันทึก" (#qcAlertBar) — ไม่ล้นแนวนอนที่ 360px (ชิปขึ้นบรรทัดใหม่ได้) · ปุ่ม ≥ 44px · ไม่พิมพ์ */
   #qcAlertBar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; background: #FFF4E0; border: 1px solid #F0B429; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 14px; font-weight: 600; max-width: 100%; box-sizing: border-box; }
+  /* รอบ 158: แถบ "นัดตรวจภายในวันนี้" (#gynDueBar) + กล่องเตือนตอนกรอก (#gynDueMatch) — no-print · ปุ่ม/แถว ≥ 44px · ห่อบรรทัดได้ ไม่ล้นที่ 360px · ตัวหนังสือเข้มบนพื้นอ่อน (คอนทราสต์ > 7:1) */
+  #gynDueBar { background: #E8F0FE; border: 1px solid #1A56B0; color: #0B2A5B; border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 14px; font-weight: 600; min-width: 0; }
+  #gynDueBar[hidden], #gynDueMatch[hidden] { display: none; }
+  #gynDueBar .gyn-due-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+  #gynDueBar .gyn-due-title { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+  #gynDueBar .gyn-due-list { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .gyn-due-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; min-height: 44px; }
+  .gyn-due-who { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+  #gynDueBar .gyn-due-btn, #gynDueMatch .gyn-due-btn { min-height: 44px; min-width: 96px; flex: 0 0 auto; } /* .btn.small ตั้ง min-height 32px ไว้ ⇒ ต้อง specificity สูงกว่า */
+  .gyn-due-btn[aria-pressed="true"] { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+  #gynDueMatch { background: #FFF3E0; border: 1px solid #E65100; color: #5D2E00; border-radius: 8px; padding: 8px 12px; margin: 6px 0 10px; font-size: 14px; font-weight: 600; min-width: 0; }
   #qcAlertBar[hidden] { display: none; }
   #qcAlertBar .qca-label { flex: 1 1 100%; min-width: 0; word-break: break-word; }
   #qcAlertBar .qca-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 100%; box-sizing: border-box; }
@@ -1865,6 +1876,8 @@
     <div class="wrap-log">
       <!-- รอบ 108: แถบเตือน "พบแพทย์แล้ว ยังไม่บันทึก" (คิว M) — element เดียว: จุดคีย์ order อยู่บนสุดของหน้านี้ · จุดขายโปรแกรมย้ายไปบนสุดของ #todayScreen (qcaRender_) · ค่าใส่ด้วย textContent -->
       <div id="qcAlertBar" class="no-print" role="status" hidden></div>
+      <!-- รอบ 158: แถบ "นัดตรวจภายในวันนี้" (เฉพาะจุดคีย์ order / จุดเปิดสิทธิ์ · gynDueRender_) — no-print · N = 0 ⇒ ซ่อน -->
+      <div id="gynDueBar" class="no-print" role="status" hidden></div>
       <!-- รอบ 31A (A-W4): แถบหัวจุด — <ชื่อจุด> · <หัวข้อ 1> · <หัวข้อ 2> · ไม่ได้เลือกจุด = ซ่อน (updatePointBanner()) -->
       <div id="pointBanner" class="no-print" hidden></div>
 
@@ -1951,6 +1964,8 @@
                 <input type="text" id="patientName" autocomplete="off" placeholder="บังคับกรอกสำหรับตรวจสุขภาพ / ส่งตรวจพิเศษ">
                 <!-- รอบ 87 (D2): พิมพ์ชื่อ ≥ 2 ตัว ⇒ รายการคนนัด "รอมา" วันนี้ ≤ 5 คน — แตะจึงเติม (เฉพาะจุดคีย์ order) -->
                 <div id="hoNameSuggest" class="ho-suggest no-print" hidden></div>
+                <!-- รอบ 158 (ข): HN/ชื่อที่กรอกตรงกับคนนัดตรวจภายในวันนี้ ⇒ เตือน + ปุ่ม มาแล้ว (ไม่บล็อกการบันทึก ไม่แก้ค่าในฟอร์ม) -->
+                <div id="gynDueMatch" class="no-print" role="status" hidden></div>
 
                 <!-- ก้อน A (2026-09-21, เจ้าของสั่ง): ย้ายเพศมาจาก #svcCheckup — เพศเป็นของ "คน" ไม่ใช่ของบริการตรวจสุขภาพ
                      ห้ามเปลี่ยน id/name/value — ย้ายตำแหน่ง DOM อย่างเดียว (ยังอยู่นอก checkupLockWrap เสมอ ไม่ถูกล็อกตาม HN/ชื่อ) -->
@@ -4335,6 +4350,7 @@ function updateHnHint() {
   var raw = (inputEl && inputEl.value ? inputEl.value : '').trim();
   if (raw === '') {
     reset_(); hintEl.hidden = true; markBad_(false);
+    if (typeof gynDueRenderMatch_ === 'function') gynDueRenderMatch_(); // รอบ 158: HN เปลี่ยนด้วยโค้ด (สแกน/แก้ไขแถว/ล้างฟอร์ม) ไม่มี event input ⇒ ทุกทางออกต้องอัปเดตกล่องเตือนนัดตรวจภายใน
     return;
   }
   if (THAI_CHAR_RE.test(raw)) {
@@ -4366,15 +4382,18 @@ function updateHnHint() {
     });
     hintEl.appendChild(btn);
     hintEl.hidden = false; markBad_(true);
+    if (typeof gynDueRenderMatch_ === 'function') gynDueRenderMatch_();
     return;
   }
   if (!isValidHn(raw)) {
     reset_();
     hintEl.textContent = '\u26A0 HN ต้องเป็นตัวอักษรภาษาอังกฤษ 2 ตัว ตามด้วยตัวเลข 4 หลัก (เช่น AB1234)';
     hintEl.hidden = false; markBad_(true);
+    if (typeof gynDueRenderMatch_ === 'function') gynDueRenderMatch_();
     return;
   }
   reset_(); hintEl.hidden = true; markBad_(false);
+  if (typeof gynDueRenderMatch_ === 'function') gynDueRenderMatch_();
 }
 /* =========================================================================
    6.2 สแกนบาร์โค้ด (รอบ 6) — ปรับ pattern ที่นี่จุดเดียวเมื่อรู้รูปแบบบาร์โค้ดจริง
@@ -9179,6 +9198,164 @@ function qcaOnContextChange_() {
   if (mode !== QCA_.mode) { QCA_.mode = mode; QCA_.queues = []; QCA_.unrecorded = []; QCA_.seq++; QCA_.inflight = false; }
   qcaRender_();
   qcaLoad_(false);
+}
+
+/* =========================================================================
+   รอบ 158 — แจ้งคนนัดตรวจภายในวันนี้ที่จุดคีย์ order / จุดเปิดสิทธิ์
+   (ก) แถบ #gynDueBar บนหน้าบันทึก · (ข) กล่อง #gynDueMatch ใต้ช่องชื่อเมื่อ HN/ชื่อที่กรอกตรงกับคนนัด
+   ข้อมูล = apiCall('gynList', {date: วันนี้}) เฉพาะแถว otherDay (ตรวจสุขภาพวันก่อน · ไปตรวจภายในวันนี้) · "มาแล้ว" = gynArrived === วันนี้ (ค่าค้างวันอื่นไม่นับ)
+   ปุ่ม มาแล้ว ใช้ action gynArrived เดิม (รอบ 148) · กดซ้ำ = ยกเลิก · ยิงซ้อนไม่ได้ (inflight/busy) · คำตอบช้าหลังเปลี่ยนจุดทิ้งด้วย seq
+   ผิดพลาด ⇒ ซ่อนแถบเงียบ ๆ ไม่ toast · ไม่ log ชื่อ/HN · ทุกข้อความผ่าน escHtml
+   ========================================================================= */
+var GYN_DUE_POINTS_ = ['จุดคีย์ order', 'จุดเปิดสิทธิ์'];
+var GYN_DUE_ = { rows: [], seq: 0, inflight: false, point: '', date: '', loaded: false, wasOpen: false, expanded: false, busy: {} };
+function gynDueActive_() {
+  return GYN_DUE_POINTS_.indexOf(STATE.point) !== -1 && !!STATE.staffKey && qcaFormOpen_();
+}
+function gynDueIsArrived_(r) { return !!r && !!r.gynArrived && r.gynArrived === GYN_DUE_.date; }
+function gynDueWhoHtml_(r, withName) {
+  var who = [];
+  if (r.queue) who.push(String(r.queue));
+  if (withName) {
+    var nm = String(r.prefix || '') + String(r.name || '');
+    if (nm) who.push(nm);
+    if (r.hn) who.push(String(r.hn));
+  }
+  var svc = 'ตรวจสุขภาพ ' + formatThaiDateShort(r.serviceDate);
+  var pl = pelvicShortLabel_(r.pelvic);
+  if (pl) svc += ' · ' + pl;
+  who.push(svc);
+  return escHtml(who.join(' · '));
+}
+function gynDueBtnHtml_(r) {
+  var arrived = gynDueIsArrived_(r);
+  var busy = !!GYN_DUE_.busy[r.recordId];
+  return '<button type="button" class="btn small gyn-due-btn" data-gyn-due-id="' + escHtml(r.recordId || '') + '" aria-pressed="' + (arrived ? 'true' : 'false') + '"' + (busy ? ' disabled' : '') + '>' +
+    (arrived ? '✓ มาแล้ว' : 'มาแล้ว') + '</button>';
+}
+// คนที่ HN หรือชื่อ-สกุลที่กรอกอยู่ ตรงกับแถวใน GYN_DUE_.rows (ฟังก์ชันล้วน ไม่แตะ DOM นอกจากอ่านค่าช่อง)
+function gynDueMatches_() {
+  var hnEl = qs('patientHn'), nmEl = qs('patientName');
+  var hn = hnEl ? String(hnEl.value || '').replace(/\s+/g, '').toUpperCase() : '';
+  var nm = nmEl ? String(nmEl.value || '').replace(/\s+/g, ' ').trim() : '';
+  if (!hn && !nm) return [];
+  return GYN_DUE_.rows.filter(function (r) {
+    var rh = String(r.hn || '').replace(/\s+/g, '').toUpperCase();
+    var rn = String(r.name || '').replace(/\s+/g, ' ').trim();
+    return (hn && rh && hn === rh) || (nm && rn && nm === rn);
+  });
+}
+function gynDueRenderMatch_() {
+  var box = qs('gynDueMatch');
+  if (!box) return;
+  var matches = (gynDueActive_() && !STATE.editingId && !isPreMode_()) ? gynDueMatches_() : [];
+  if (!matches.length) { box.hidden = true; box.textContent = ''; return; }
+  var html = '';
+  matches.forEach(function (r) {
+    var svc = 'ตรวจสุขภาพ ' + formatThaiDateShort(r.serviceDate);
+    var pl = pelvicShortLabel_(r.pelvic);
+    if (pl) svc += ' · ' + pl;
+    html += '<div class="gyn-due-row"><span class="gyn-due-who">' + escHtml('⚠ คนนี้นัดตรวจภายในวันนี้ (' + svc + ')') + '</span>' + gynDueBtnHtml_(r) + '</div>';
+  });
+  box.innerHTML = html;
+  box.hidden = false;
+}
+function gynDueRender_() {
+  var bar = qs('gynDueBar');
+  if (bar) {
+    var rows = GYN_DUE_.rows;
+    if (!gynDueActive_() || !rows.length) { bar.hidden = true; bar.textContent = ''; }
+    else {
+      var m = rows.filter(gynDueIsArrived_).length;
+      var html = '<div class="gyn-due-head"><span class="gyn-due-title">' + escHtml('🩺 นัดตรวจภายในวันนี้ ' + rows.length + ' คน (มาแล้ว ' + m + ')') + '</span>' +
+        '<button type="button" class="btn small secondary gyn-due-toggle" data-gyn-due-act="toggle" aria-expanded="' + (GYN_DUE_.expanded ? 'true' : 'false') + '" style="min-height:44px;">' + (GYN_DUE_.expanded ? 'ซ่อนรายชื่อ' : 'ดูรายชื่อ') + '</button>' +
+        '<button type="button" class="btn small secondary gyn-due-refresh" data-gyn-due-act="refresh" aria-label="โหลดใหม่" title="โหลดใหม่" style="min-height:44px;min-width:44px;">↻</button></div>';
+      if (GYN_DUE_.expanded) {
+        html += '<div class="gyn-due-list">';
+        rows.forEach(function (r) {
+          html += '<div class="gyn-due-row" data-gyn-due-row="' + escHtml(r.recordId || '') + '"><span class="gyn-due-who">' + gynDueWhoHtml_(r, true) + '</span>' + gynDueBtnHtml_(r) + '</div>';
+        });
+        html += '</div>';
+      }
+      bar.innerHTML = html;
+      bar.hidden = false;
+    }
+  }
+  gynDueRenderMatch_();
+}
+function gynDueLoad_(force) {
+  if (!gynDueActive_()) { gynDueRender_(); return; }
+  if (GYN_DUE_.inflight && !force) return; // กันยิงซ้อน
+  var seq = ++GYN_DUE_.seq, point = STATE.point, date = todayStr();
+  GYN_DUE_.inflight = true;
+  apiCall('gynList', { staffKey: STATE.staffKey, date: date }, { timeoutMs: readTimeoutMs_() }).then(function (resp) {
+    if (seq !== GYN_DUE_.seq || STATE.point !== point) return; // คำตอบเก่า/เปลี่ยนจุดไปแล้ว ⇒ ทิ้ง
+    GYN_DUE_.inflight = false;
+    GYN_DUE_.date = date; GYN_DUE_.point = point; GYN_DUE_.loaded = true;
+    if (resp && resp.status === 'ok' && Array.isArray(resp.rows)) {
+      GYN_DUE_.rows = resp.rows.filter(function (r) { return r && r.otherDay === true && r.recordId; }).map(function (r) {
+        return { recordId: String(r.recordId), queue: r.queue || '', hn: r.hn || '', prefix: r.prefix || '', name: r.name || '', pelvic: r.pelvic || '', serviceDate: r.serviceDate || '', gynArrived: (typeof r.gynArrived === 'string') ? r.gynArrived : '' };
+      });
+    } else GYN_DUE_.rows = []; // ผิดพลาด/ออฟไลน์ ⇒ ซ่อนแถบเงียบ ๆ
+    gynDueRender_();
+  });
+}
+// เปลี่ยนหน้า/จุดบริการ ⇒ จุดเปลี่ยน = ล้างของจุดเก่า + ทิ้งคำตอบที่ยังค้าง · เปิดหน้าบันทึก/ข้ามวัน ⇒ โหลดใหม่
+function gynDueOnContext_() {
+  if (GYN_DUE_.point !== STATE.point) { GYN_DUE_.seq++; GYN_DUE_.inflight = false; GYN_DUE_.rows = []; GYN_DUE_.loaded = false; GYN_DUE_.point = STATE.point; GYN_DUE_.busy = {}; }
+  var active = gynDueActive_();
+  if (!active) { GYN_DUE_.wasOpen = false; gynDueRender_(); return; }
+  var need = !GYN_DUE_.wasOpen || !GYN_DUE_.loaded || GYN_DUE_.date !== todayStr();
+  GYN_DUE_.wasOpen = true;
+  gynDueRender_();
+  if (need) gynDueLoad_(false);
+}
+function onGynDueArrive_(recordId) {
+  if (!recordId || GYN_DUE_.busy[recordId]) return;
+  var row = null;
+  GYN_DUE_.rows.forEach(function (r) { if (r.recordId === recordId) row = r; });
+  if (!row) return;
+  var dateAtClick = GYN_DUE_.date || todayStr();
+  var pointAtClick = STATE.point;
+  var want = row.gynArrived !== dateAtClick; // ค่าค้างวันอื่น ⇒ กดครั้งแรก = มาแล้ววันนี้ (กติกา m1 รอบ 148)
+  GYN_DUE_.busy[recordId] = true;
+  gynDueRender_();
+  apiCall('gynArrived', { staffKey: STATE.staffKey, recordId: recordId, date: dateAtClick, arrived: want, staffName: STATE.staffName }).then(function (resp) {
+    delete GYN_DUE_.busy[recordId];
+    if (resp && resp.status === 'ok') {
+      var saved = (typeof resp.gynArrived === 'string') ? resp.gynArrived : (want ? dateAtClick : '');
+      if (GYN_DUE_.date === dateAtClick) GYN_DUE_.rows.forEach(function (r) { if (r.recordId === recordId) r.gynArrived = saved; });
+      if (typeof GYN_ALL_ROWS_ !== 'undefined' && typeof GYN_SHOWN_DATE !== 'undefined' && GYN_SHOWN_DATE === dateAtClick) {
+        GYN_ALL_ROWS_.forEach(function (r) { if (r && r.recordId === recordId) r.gynArrived = saved; });
+        if (CU_VIEW === 'gyn' && GYN_ROWS_READY_ && typeof renderGynArrivedBox_ === 'function') renderGynArrivedBox_();
+      }
+      showToast(saved === dateAtClick ? 'บันทึกว่ามาแล้ว' : 'ยกเลิกมาแล้ว');
+    } else if (!resp || resp.message !== NEED_POINT_STAFF_MSG_) { // ด่าน signin ของ apiCall โชว์ toast เองแล้ว
+      showToast((resp && resp.message) ? String(resp.message) : 'บันทึกไม่สำเร็จ — ลองใหม่');
+    }
+    if (STATE.point === pointAtClick) gynDueRender_();
+  });
+}
+function onGynDueClick_(e) {
+  var t = e.target;
+  while (t && t !== e.currentTarget && !(t.getAttribute && (t.getAttribute('data-gyn-due-id') || t.getAttribute('data-gyn-due-act')))) t = t.parentNode;
+  if (!t || !t.getAttribute) return;
+  var id = t.getAttribute('data-gyn-due-id');
+  if (id) { onGynDueArrive_(id); return; }
+  var act = t.getAttribute('data-gyn-due-act');
+  if (act === 'toggle') { GYN_DUE_.expanded = !GYN_DUE_.expanded; gynDueRender_(); }
+  else if (act === 'refresh') gynDueLoad_(true);
+}
+function gynDueInit_() {
+  ['gynDueBar', 'gynDueMatch'].forEach(function (id) { var el = qs(id); if (el) el.addEventListener('click', onGynDueClick_); });
+  ['patientHn', 'patientName'].forEach(function (id) {
+    var el = qs(id);
+    if (!el) return;
+    el.addEventListener('input', gynDueRenderMatch_);
+    el.addEventListener('change', gynDueRenderMatch_);
+  });
+  var f = qs('logForm');
+  if (f) f.addEventListener('reset', function () { setTimeout(gynDueRenderMatch_, 0); });
 }
 // ตัวจับเวลา 60 วิ — เรียกตรงจากเทสต์ได้ (ห้ามรอ 60 วิจริง)
 function qcaTick_() {
@@ -20205,6 +20382,7 @@ function showScreen(name) {
   // ตำแหน่งเดิมอยู่ที่ 0 อยู่แล้ว)
   if (typeof syncSaveQueuePanelPos_ === 'function') syncSaveQueuePanelPos_();
   if (typeof qcaOnContextChange_ === 'function') qcaOnContextChange_(); // รอบ 108: แถบเตือนคิว M ตามหน้า/จุดที่เปิดอยู่
+  if (typeof gynDueOnContext_ === 'function') gynDueOnContext_(); // รอบ 158: แถบนัดตรวจภายในวันนี้ (เปิดหน้าบันทึก ⇒ โหลด)
 }
 
 /* =========================================================================
@@ -20708,6 +20886,7 @@ document.addEventListener('DOMContentLoaded', function () {
       loadTodayViewRun_(false);
     }
     recalcTotals();
+    if (typeof gynDueOnContext_ === 'function') gynDueOnContext_(); // รอบ 158: เปลี่ยนจุด ⇒ ล้าง/โหลดแถบนัดตรวจภายในของจุดใหม่
     if (typeof qcaOnContextChange_ === 'function') qcaOnContextChange_(); // รอบ 108: เปลี่ยนจุด ⇒ แถบเตือนคิว M ซ่อน/โหลดตามจุดใหม่
     if (typeof syncLogScrollNav_ === 'function') syncLogScrollNav_(); // รอบ 82 (ก้อน B): เปลี่ยนจุด ⇒ ปุ่มเลื่อนจอขึ้น/ซ่อนตามจุด
     // รอบ 31A (A-W3/A-W5): เปลี่ยนเป็นจุดนี้ -> จัดแผงตามหัวข้อหลักใหม่ + ถ้าจุดนี้มี 'รายชื่อ' เปิดหน้ารายชื่อให้เลย
@@ -21096,6 +21275,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // (โหลดเองถ้ายังไม่มีข้อมูลของวันนี้ / สลับเฉย ๆ ถ้ามีแล้ว) — ส่วน "ดูรายชื่อ" เป็นปุ่ม "โหลด/รีเฟรช" ยิงใหม่เสมอ ไม่ใช้แคช
   qs('btnCuLoad').addEventListener('click', function () { loadCheckupTable('list'); }); // รอบ 8 (B7)
   qs('btnCuViewGyn').addEventListener('click', openGynView_); // รอบ 119ช (G1)
+  if (typeof gynDueInit_ === 'function') gynDueInit_(); // รอบ 158: ฟัง HN/ชื่อ + ปุ่มของแถบนัดตรวจภายใน
   // รอบ 119ช: เปลี่ยนวันระหว่างอยู่มุมมองรายชื่อส่งนรีเวช ⇒ โหลดใหม่ (มุมมองอื่นยังต้องกด "ดูรายชื่อ" เหมือนเดิม)
   qs('cuDate').addEventListener('change', function () { if (CU_VIEW === 'gyn') loadGynList(); if (typeof qcaOnContextChange_ === 'function') qcaOnContextChange_(); }); // รอบ 142: จุดจำหน่าย ⇒ แถบเตือนแสดงเฉพาะตอนดูวันนี้
   setCuView('table');
