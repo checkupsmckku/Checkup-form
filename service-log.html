@@ -591,6 +591,14 @@
   .cu-note-nodoctor-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
   .cu-note .cu-note-nodoctor { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 0 6px 0 2px; margin: 0; cursor: pointer; font-size: 15px; font-weight: 600; max-width: 100%; }
   .cu-note .cu-note-nodoctor input { width: 24px; height: 24px; margin: 0; flex: 0 0 auto; }
+  /* รอบ 157: ช่องติ๊ก "ไม่พบ OPD การ์ด" (ขนาดแตะเท่า .cu-note-nodoctor) + ป้ายเด่นบนจอ (พื้นส้มอ่อน ตัวน้ำตาลเข้ม · คอนทราสต์ > 7:1) */
+  .cu-note-opdcard-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; min-width: 0; }
+  .cu-note .cu-note-opdcard { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 0 6px 0 2px; margin: 0; cursor: pointer; font-size: 15px; font-weight: 600; max-width: 100%; }
+  .cu-note .cu-note-opdcard input { width: 24px; height: 24px; margin: 0; flex: 0 0 auto; }
+  .cu-opdcard-badge { display: inline-block; background: #FFE0B2; color: #5D2E00; border: 1px solid #E65100; border-radius: 999px; padding: 1px 10px; font-size: 13px; font-weight: 700; line-height: 1.5; white-space: nowrap; vertical-align: middle; }
+  /* ป้ายในตาราง: ข้อความมาจาก ::after (ไม่อยู่ใน textContent ของเซลล์ชื่อ ⇒ cuFitNamesForPrint วัดความกว้างชื่อเท่าเดิม) */
+  .cu-opdcard-badge-tbl { margin-left: 6px; font-size: 12px; padding: 0 8px; }
+  .cu-opdcard-badge-tbl::after { content: attr(data-badge-text); }
   .cu-note .cu-nodoctor-need { color: var(--danger, #c0392b); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
   .cu-note .cu-nodoctor-warn { color: #b45309; font-size: 13px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
   .cu-note-doctor-print { display: none; } /* โชว์เฉพาะตอนพิมพ์ (ดู @media print ข้างล่าง) */
@@ -13078,7 +13086,7 @@ function renderCheckupTable(records, dateStr) {
     html += '<tr>' +
       '<td>' + escHtml(rec.queue || '—') + '</td>' +
       '<td>' + escHtml(rec.patientHn || '') + '</td>' +
-      '<td>' + escHtml((rec.patientPrefix ? (String(rec.patientPrefix).trim() + ' ') : '') + (rec.patientName || '')) + '</td>' +
+      '<td>' + escHtml((rec.patientPrefix ? (String(rec.patientPrefix).trim() + ' ') : '') + (rec.patientName || '')) + (CU_PRINT_MODE === '' ? cuOpdCardBadgeHtml_(rec, true) : '') + '</td>' + // รอบ 157: ป้ายบนจอเท่านั้น (โหมดพิมพ์ sign/data ไม่ใส่)
       '<td>' + escHtml(programLabelForPrint(rec.program)) + '</td>' +
       '<td class="cu-col-amt">' + money(amt) + '</td>' +
       '<td>' + (pelvicTested ? escHtml(pelvicTypeLabel(rec)) : '-') + '</td>' +
@@ -13492,6 +13500,33 @@ function bindCuLabBox_(labBox, trySave) {
   });
 }
 
+// รอบ 157: ป้าย "ไม่พบ OPD การ์ด" บนจอ (no-print) · เฉพาะแถวที่ติ๊ก · inTable=true ⇒ ข้อความมาจาก CSS ::after (ไม่เข้า textContent ของเซลล์ชื่อ)
+var CU_OPDCARD_TEXT_ = 'ไม่พบ OPD การ์ด';
+function cuOpdCardBadgeHtml_(rec, inTable) {
+  if (!rec || !rec.noOpdCard) return '';
+  return inTable
+    ? '<span class="cu-opdcard-badge cu-opdcard-badge-tbl no-print" data-opdcard-badge="1" data-badge-text="' + escHtml(CU_OPDCARD_TEXT_) + '"></span>'
+    : '<span class="cu-opdcard-badge no-print" data-opdcard-badge="1">' + escHtml(CU_OPDCARD_TEXT_) + '</span>';
+}
+// อัปเดตป้ายในแถบหัวของกล่องรายการ (มุมมองรายการ) ให้ตรง rec.noOpdCard ทันที — ไม่วาดรายชื่อใหม่
+function cuRefreshOpdBadge_(recordId) {
+  var wrap = qs('cuListWrap');
+  if (!wrap) return;
+  var noteEl = wrap.querySelector('.cu-note[data-note-row="' + recordId + '"]');
+  var personBox = noteEl ? noteEl.closest('.cu-person') : null;
+  var head = personBox ? personBox.querySelector('.cu-person-head') : null;
+  if (!head) return;
+  var rec = findCuRecord(recordId);
+  var cur = head.querySelector('[data-opdcard-badge]');
+  if (cur) cur.parentNode.removeChild(cur);
+  if (rec && rec.noOpdCard) {
+    var nameEl = head.querySelector('.cu-person-name');
+    var tmp = document.createElement('div');
+    tmp.innerHTML = cuOpdCardBadgeHtml_(rec, false);
+    if (nameEl && tmp.firstChild) nameEl.parentNode.insertBefore(tmp.firstChild, nameEl.nextSibling);
+  }
+}
+
 function cuNoteHtml(rec) {
   var cancelled = rec && rec.status === 'ยกเลิก';
   var doctorName = (rec && rec.doctorName) || '';
@@ -13647,6 +13682,10 @@ function cuNoteHtml(rec) {
        '<span class="cu-nodoctor-warn" hidden></span>' +
        '</div>')
     : '';
+  // รอบ 157 (D1/D2): ช่องติ๊ก "ไม่พบ OPD การ์ด" — ทุกแถว (ไม่ขึ้นกับชนิดคิว) · แถวยกเลิก ⇒ disabled · no-print
+  var opdCardRowHtml = '<div class="cu-note-opdcard-row cu-note-row-full no-print">' +
+    '<label class="cu-note-opdcard"><input type="checkbox" data-note-opdcard="' + recId + '"' + ((rec && rec.noOpdCard) ? ' checked' : '') + disAttr + '> <span>ไม่พบ OPD การ์ด</span></label>' +
+    '</div>';
 
   // รอบ 27: จัดใหม่เป็น 3 กล่อง (แพทย์ / ผลตรวจสุขภาพ / ผลตรวจมะเร็งปากมดลูก — กล่องหลังมีเฉพาะแถวที่ตรวจจริง)
   // ทุก class/data-* เดิมที่ bindCuNoteEvents()/maybeSaveCuNote()/เทสต์ค้นหา ยังอยู่ครบ แค่ย้ายตำแหน่ง/ห่อด้วยกล่องใหม่
@@ -13658,6 +13697,7 @@ function cuNoteHtml(rec) {
     '<label class="field-label">ชื่อแพทย์</label>' +
     '<span class="cu-note-doctor-field" data-note-doctor-field="' + recId + '">' + cuDoctorFieldInnerHtml_(doctorName, recId, cancelled) + '</span>' +
     noDoctorRowHtml + // รอบ 142
+    opdCardRowHtml + // รอบ 157
     '<label class="field-label">Consult</label>' +
     '<div class="cu-note-consult-wrap">' +
     '<label class="check-row">' +
@@ -13768,6 +13808,7 @@ function buildCuNotePayload_(recordId, values, flags, doctorNameBefore) {
   if (flags.hasPelvicMethod) payload.pelvicMethod = values.pelvicMethod;
   if (flags.hasPickupDate) payload.pickupDate = values.pickupDate;
   if (flags.hasNoDoctor) payload.noDoctor = values.noDoctor === true; // รอบ 142: ใส่เสมอเมื่อแถวมีช่องติ๊ก (บันทึกปกติ + เลิกทำใช้ตัวประกอบเดียวกัน)
+  if (flags.hasNoOpdCard) payload.noOpdCard = values.noOpdCard === true; // รอบ 157: ใส่เฉพาะเมื่อค่าที่ติ๊กต่างจากแคช (บันทึกปกติ + เลิกทำใช้ flags ชุดเดียวกัน)
   if (flags.hasGynDate) payload.gynDate = values.gynDate; // รอบ 119ช: ส่งเฉพาะแถวที่มีช่องนี้ และ maybeSaveCuNote ส่งต่อเมื่อเปลี่ยนจริงเท่านั้น
   if (flags.hasLabTrack) {
     payload.labTrack = values.labTrack; // รอบ 119ง: อาร์เรย์เต็มของแถว · ส่งเฉพาะเมื่อรายการเปลี่ยนจริง (ไม่มีคีย์ = เซิร์ฟเวอร์คงค่าเดิม)
@@ -13817,6 +13858,9 @@ function describeCuNoteChanges_(oldValues, newValues, flags) {
   }
   if (flags.hasNoDoctor && !!oldValues.noDoctor !== !!newValues.noDoctor) { // รอบ 142
     parts.push(newValues.noDoctor ? 'ไม่ได้พบแพทย์' : 'ยกเลิก ไม่ได้พบแพทย์');
+  }
+  if (flags.hasNoOpdCard && !!oldValues.noOpdCard !== !!newValues.noOpdCard) { // รอบ 157
+    parts.push(newValues.noOpdCard ? 'ไม่พบ OPD การ์ด' : 'ยกเลิก ไม่พบ OPD การ์ด');
   }
   return parts.join(' · ');
 }
@@ -13898,11 +13942,13 @@ function performCuNoteUndo_(recordId, oldValues, flags, label) {
         if (flags.hasPickupDate) rec.pickupDate = oldValues.pickupDate;
         if (flags.hasGynDate) rec.gynDate = oldValues.gynDate;
         if (flags.hasNoDoctor) rec.noDoctor = !!oldValues.noDoctor; // รอบ 142
+        if (flags.hasNoOpdCard) rec.noOpdCard = !!oldValues.noOpdCard; // รอบ 157
         if (flags.hasLabTrack) rec.labTrack = Array.isArray(resp.labTrack) ? resp.labTrack : oldValues.labTrack; // ค่าจริงในชีตหลัง merge (เครื่องอื่นอาจเพิ่ม/ใส่วันที่ไว้)
       }
       // รอบ 41 (W3): ให้ชื่อแพทย์ที่เซิร์ฟเวอร์คืนมา (อาจเป็นชื่อที่กัปตันเติมไว้) ชนะค่าที่เลิกทำถ้าต่างกัน — ก่อน rerender กล่อง
       applyCuNoteServerDoctor_(recordId, resp, oldValues.doctorName);
       rerenderCuBoxAfterUndo_(recordId);
+      cuRefreshOpdBadge_(recordId); // รอบ 157
       if (CU_CACHE.records && CU_LOADED_DATE && CU_CACHE.key === CU_LOADED_DATE) {
         renderCheckupTable(CU_CACHE.records, CU_LOADED_DATE);
       }
@@ -13953,6 +13999,11 @@ function maybeSaveCuNote(recordId, doctorInput, consultChk, consultCountInput, n
   var hasNoDoctor = !!noDocChk;
   var noDoctor = hasNoDoctor && !!noDocChk.checked;
   var noDoctorNeed = hasNoDoctor && noDoctor && !doctorName; // ติ๊กแต่ชื่อแพทย์ว่าง ⇒ ไม่ยิง (เซิร์ฟเวอร์ตรวจซ้ำ)
+  // รอบ 157: ช่องติ๊ก "ไม่พบ OPD การ์ด" — null ถ้าไม่มีในกล่อง ⇒ ไม่ส่งคีย์ · ส่ง noOpdCard เฉพาะเมื่อค่าที่ติ๊กต่างจากแคช (rec.noOpdCard)
+  var opdChk = noteRoot_ ? noteRoot_.querySelector('input[data-note-opdcard]') : null;
+  var hasOpdChk = !!opdChk;
+  var noOpdCard = hasOpdChk && !!opdChk.checked;
+  var recNoOpdCard = !!(rec && rec.noOpdCard);
   if (noDocNeedEl) noDocNeedEl.hidden = !noDoctorNeed;
   // รอบ 128 (K1/D5): ติ๊ก "อื่นๆ" แต่ชื่อว่าง ⇒ แสดง "ระบุชื่อ Lab ก่อน" ในแถว และไม่ยิง noteUpdate (ด้านล่าง) จนกว่าชื่อไม่ว่าง
   var labNeedName = hasLab && labList.some(function (it) { return it.id === 'other' && !it.text; });
@@ -14020,6 +14071,7 @@ function maybeSaveCuNote(recordId, doctorInput, consultChk, consultCountInput, n
       (!hasPickupDate || recPickupDate === pickupDate) &&
       (!hasGynDate || recGynDate === gynDate) &&
       (!hasNoDoctor || !!(rec && rec.noDoctor) === noDoctor) &&
+      (!hasOpdChk || recNoOpdCard === noOpdCard) &&
       !labChanged) {
     return; // ทุกช่องเท่ากับรอบล่าสุดที่บันทึกไว้เป๊ะ — ไม่ยิงซ้ำ
   }
@@ -14027,29 +14079,53 @@ function maybeSaveCuNote(recordId, doctorInput, consultChk, consultCountInput, n
   // รอบ 31B ข้อ 4: flags/oldValues/newValues ใช้รูปร่างเดียวกับ buildCuNotePayload_()/performCuNoteUndo_() —
   // oldValues เก็บ snapshot จากแคช (rec.*) "ก่อน" บันทึกเสมอ (ตัวแปร recXxx ข้างบนอ่านจาก rec ไปแล้วตั้งแต่ต้นฟังก์ชัน
   // ก่อนจะแตะ rec.* บรรทัดไหนเลย) — ใช้เป็น payload ของปุ่ม "เลิกทำ" ได้ตรง ๆ
-  var cuNoteFlags_ = { hasSentDate: hasSentDate, hasReceivedBtn: hasReceivedBtn, hasPelvicMethod: hasPelvicMethod, hasPickupDate: hasPickupDate, hasGynDate: hasGynDate && gynDate !== recGynDate, hasLabTrack: labChanged, hasNoDoctor: hasNoDoctor && noDoctor !== !!(rec && rec.noDoctor) }; // รอบ 142 (แก้): ส่ง noDoctor เฉพาะเมื่อเปลี่ยนจากแคชจริง (หน้าค้างเครื่องอื่นไม่ล้างติ๊กเงียบ) · เลิกทำใช้ flags ชุดเดียวกัน
+  var cuNoteFlags_ = { hasSentDate: hasSentDate, hasReceivedBtn: hasReceivedBtn, hasPelvicMethod: hasPelvicMethod, hasPickupDate: hasPickupDate, hasGynDate: hasGynDate && gynDate !== recGynDate, hasLabTrack: labChanged, hasNoDoctor: hasNoDoctor && noDoctor !== !!(rec && rec.noDoctor), hasNoOpdCard: hasOpdChk && noOpdCard !== recNoOpdCard }; // รอบ 157: hasNoOpdCard เปลี่ยนจากแคชจริงเท่านั้น · รอบ 142 (แก้): ส่ง noDoctor เฉพาะเมื่อเปลี่ยนจากแคชจริง (หน้าค้างเครื่องอื่นไม่ล้างติ๊กเงียบ) · เลิกทำใช้ flags ชุดเดียวกัน
   var cuNoteOldValues_ = {
     doctorName: (rec && rec.doctorName) || '', consult: !!(rec && rec.consult), consultCount: recConsultCount, consultNote: (rec && rec.consultNote) || '',
     pelvicSentDate: recPelvicSentDate, pelvicResendList: recPelvicResendList,
-    sentDate: recSentDate, resendList: recResendList, receivedDate: recReceivedDate, pelvicMethod: recPelvicMethod, pickupDate: recPickupDate, gynDate: recGynDate, labTrack: recLabList, noDoctor: !!(rec && rec.noDoctor)
+    sentDate: recSentDate, resendList: recResendList, receivedDate: recReceivedDate, pelvicMethod: recPelvicMethod, pickupDate: recPickupDate, gynDate: recGynDate, labTrack: recLabList, noDoctor: !!(rec && rec.noDoctor), noOpdCard: recNoOpdCard
   };
   var cuNoteNewValues_ = {
     doctorName: doctorName, consult: consult, consultCount: consultCount, consultNote: consultNote,
     pelvicSentDate: pelvicSentDate, pelvicResendList: pelvicResendList,
-    sentDate: sentDate, resendList: resendList, receivedDate: receivedDate, pelvicMethod: pelvicMethod, pickupDate: pickupDate, gynDate: gynDate, labTrack: labList, noDoctor: noDoctor
+    sentDate: sentDate, resendList: resendList, receivedDate: receivedDate, pelvicMethod: pelvicMethod, pickupDate: pickupDate, gynDate: gynDate, labTrack: labList, noDoctor: noDoctor, noOpdCard: noOpdCard
   };
   // รอบ 41 (W3): doctorNameBefore = ชื่อแพทย์ที่หน้านี้เห็นก่อนแก้ (cuNoteOldValues_.doctorName = rec.doctorName ในแคช;
   // ไม่มี rec ในแคช ⇒ ใช้ค่าตั้งต้นของช่องตอนวาดกล่อง = attribute value ไม่ใช่ค่าที่เพิ่งพิมพ์)
   var doctorNameBefore_ = rec ? cuNoteOldValues_.doctorName : (doctorInput.getAttribute('value') || '');
   cuNoteNewValues_.labTrackBefore = recLabList; // F1
   var payload = buildCuNotePayload_(recordId, cuNoteNewValues_, cuNoteFlags_, doctorNameBefore_);
+  // รอบ 157 (รีวิว M1): นับคำขอที่ส่ง noOpdCard ที่ยังรอคำตอบ (ต่อ checkbox) · ตอนคำตอบกลับ ห้ามทับช่องที่ผู้ใช้เพิ่งเปลี่ยนระหว่างรอ
+  var opdSent_ = !!(hasOpdChk && cuNoteFlags_.hasNoOpdCard);
+  if (opdSent_) opdChk.__opdInflight = (opdChk.__opdInflight || 0) + 1;
+  // serverVal = ค่าจากคำตอบ (boolean) หรือ null (ไม่รู้/ล้ม ⇒ คงค่า rec เดิม)
+  function opdSettle_(serverVal) {
+    if (!hasOpdChk) return;
+    if (opdSent_) opdChk.__opdInflight = Math.max(0, (opdChk.__opdInflight || 0) - 1);
+    if (serverVal !== null && rec) rec.noOpdCard = serverVal;
+    var cur = rec ? !!rec.noOpdCard : recNoOpdCard;
+    if ((opdChk.__opdInflight || 0) > 0) { cuRefreshOpdBadge_(recordId); return; } // ยังมีคำขอ OPD ที่รออยู่ ⇒ ตัวนั้นเป็นคนจัดการช่องนี้
+    if (opdChk.checked !== noOpdCard) { // ผู้ใช้เปลี่ยนช่องระหว่างรอ ⇒ ไม่ทับ · ถ้าต่างจากค่าที่บันทึกแล้ว ⇒ บันทึกอีกรอบด้วยค่าล่าสุด
+      cuRefreshOpdBadge_(recordId);
+      if (opdChk.checked !== cur) setTimeout(function () { try { opdChk.dispatchEvent(new Event('change')); } catch (eEv) {} }, 0);
+      return;
+    }
+    if (opdChk.checked !== cur) opdChk.checked = cur; // ไม่มีใครแตะระหว่างรอ ⇒ จอตามชีต/ค่าเดิม
+    cuRefreshOpdBadge_(recordId);
+  }
   return apiCall('noteUpdate', payload).then(function (resp) {
     if (resp && resp.status === 'ok') {
+      // รอบ 157 (M3): ส่ง noOpdCard แต่คำตอบไม่มี noOpdCard เป็น boolean (เว็บขึ้นก่อน Apps Script) ⇒ ช่องนี้ถือว่าไม่สำเร็จ
+      var opdSrc0_ = (resp && resp.record && typeof resp.record === 'object') ? resp.record : resp;
+      var opdSrvVal_ = (opdSrc0_ && typeof opdSrc0_.noOpdCard === 'boolean') ? opdSrc0_.noOpdCard : null;
+      var opdFailed_ = opdSent_ && opdSrvVal_ === null;
+      if (opdFailed_) cuNoteFlags_.hasNoOpdCard = false; // ไม่ให้แถบแจ้ง/เลิกทำอ้างว่าบันทึกแล้ว
       // F3: ส่งคีย์ labTrack แต่คำตอบไม่มี labTrack เป็นอาร์เรย์ (เว็บขึ้นก่อน Apps Script) ⇒ ส่วน Lab ถือว่าไม่สำเร็จ
       var labFailed = labChanged && !(resp && Array.isArray(resp.labTrack));
       if (labFailed) cuNoteFlags_.hasLabTrack = false; // ไม่ให้แถบแจ้ง/เลิกทำอ้างว่าบันทึก Lab แล้ว
       if (stateEl) {
         if (labFailed) { stateEl.textContent = '✗ บันทึกรายการ Lab ไม่สำเร็จ — รีโหลดหน้า'; stateEl.className = 'cu-note-state err'; }
+        else if (opdFailed_) { stateEl.textContent = '✗ บันทึก "ไม่พบ OPD การ์ด" ไม่สำเร็จ — รีโหลดหน้า'; stateEl.className = 'cu-note-state err'; }
         else { stateEl.textContent = '✓ บันทึกแล้ว'; stateEl.className = 'cu-note-state ok'; }
       }
       // อัปเดตค่าล่าสุดที่รู้ ให้ตรงกับที่บันทึกไปแล้ว (กัน blur/change ครั้งต่อไปที่ค่าไม่เปลี่ยนยิงซ้ำ)
@@ -14088,6 +14164,12 @@ function maybeSaveCuNote(recordId, doctorInput, consultChk, consultCountInput, n
         }
         if (noDocChk && noDocChk.checked !== ndSaved_) noDocChk.checked = ndSaved_; // เซิร์ฟเวอร์บังคับว่าง (เช่นไม่ใช่คิวตรวจสุขภาพ) ⇒ จอตามชีต
       }
+      // รอบ 157: ไม่พบ OPD การ์ด — อัปเดตแคชจากคำตอบ (resp.record ถ้ามี · คำตอบแบน · ไม่งั้นค่าที่ส่งไป) แล้ววาดป้ายใหม่ทันที
+      // (M1) opdSettle_: ไม่ทับช่องที่ผู้ใช้เปลี่ยนระหว่างรอ · (M3) ไม่มี boolean ในคำตอบ ⇒ คืนค่า rec เดิม + แจ้ง error
+      if (hasOpdChk) {
+        opdSettle_(opdFailed_ ? null : opdSrvVal_);
+        if (opdFailed_ && typeof showToast === 'function') showToast('บันทึก "ไม่พบ OPD การ์ด" ไม่สำเร็จ — รีโหลดหน้า');
+      }
       // รอบ 41 (W3): แสดงผลจากค่าที่เซิร์ฟเวอร์คืนมา — ชื่อแพทย์ที่กัปตันเติมไว้ระหว่างที่หน้าเปิดค้างโผล่ทันที (ไม่ถูกค่าว่างของหน้านี้ทับ)
       applyCuNoteServerDoctor_(recordId, resp, doctorName);
       // 🐞 2026-09-22: ใบ A4 (แบบตาราง/แบบการ์ด) ถูกวาดครั้งเดียวตอนโหลด แล้ว showCuView() แค่สลับการมองเห็น
@@ -14122,6 +14204,9 @@ function maybeSaveCuNote(recordId, doctorInput, consultChk, consultCountInput, n
       if (stateEl) { stateEl.textContent = '✗ บันทึกไม่สำเร็จ — ลองใหม่'; stateEl.className = 'cu-note-state err'; }
       // รอบ 119ง (W3): ล้ม ⇒ คืนรายการ Lab บนจอเป็นค่าเดิม (rec.labTrack ไม่ถูกแตะ) — ไม่ปล่อยให้จอเห็นค่าที่ไม่ได้บันทึก
       if (labChanged) renderCuLabBox_(labBox, recLabList);
+      // รอบ 157: ล้ม ⇒ คืนช่องติ๊ก "ไม่พบ OPD การ์ด" + ป้ายเป็นค่าเดิมในแคช (rec.noOpdCard ไม่ถูกแตะ)
+      // (M1) คืนค่าเฉพาะเมื่อผู้ใช้ไม่ได้เปลี่ยนช่องนี้ระหว่างรอ และไม่มีคำขอ OPD อื่นค้าง
+      if (hasOpdChk) opdSettle_(null);
     }
   });
 }
@@ -14371,6 +14456,8 @@ function bindCuNoteEvents(container) {
     noteInput.addEventListener('blur', trySave);
     var noDoctorChkEl = box.querySelector('input[data-note-nodoctor]'); // รอบ 142: เปลี่ยนค่า ⇒ trigger บันทึกเหมือนช่องอื่นในกล่อง
     if (noDoctorChkEl) noDoctorChkEl.addEventListener('change', trySave);
+    var opdCardChkEl = box.querySelector('input[data-note-opdcard]'); // รอบ 157: ติ๊ก/เอาติ๊กออก ⇒ บันทึกทันทีเส้นทางเดียวกับ noDoctor
+    if (opdCardChkEl) opdCardChkEl.addEventListener('change', trySave);
     // รอบ 28 (W6): sentDateInput/resendBox ไม่มีใน DOM เลยสำหรับแถวช่องทาง PICKUP — ผูก listener เฉพาะตอนมีจริง
     if (sentDateInput && resendBox) {
       sentDateInput.addEventListener('change', function () {
@@ -14480,6 +14567,7 @@ function renderCheckupList(records, dateStr) {
         '<span class="cu-person-queue">' + escHtml(rec.queue || '—') + '</span>' +
         '<span class="cu-person-hn">' + escHtml(rec.patientHn || '') + '</span>' +
         '<span class="cu-person-name">' + escHtml(nameWithPrefix) + '</span>' +
+        cuOpdCardBadgeHtml_(rec, false) + // รอบ 157: ป้าย no-print
         (progLabel ? '<span class="cu-person-prog">' + progLabel + '</span>' : '') +
       '</div>' +
       '<div class="record-item">' + recordItemHtml(rec, false) + cuNoteHtml(rec) + '</div>' +
