@@ -7487,6 +7487,10 @@ function saveQueueItemHtml_(it) {
   if (it.kind === 'log' && it.dupRecord) {
     actions += '<button type="button" class="btn secondary small" data-sq-mergeold="' + escHtml(it.id) + '">รวมเข้าแถวเดิม</button>';
   }
+  // รอบ 159 W2: เซิร์ฟเวอร์ตอบ gynDueDup + canArrive (ไม่มีบริการอื่น) ⇒ ปุ่ม "บันทึกว่ามาตรวจภายในแล้ว" (action gynArrived) แทนการบันทึกแถวใหม่
+  if (it.kind === 'log' && it.gynDue && it.gynDueCanArrive) {
+    actions += '<button type="button" class="btn secondary small" data-sq-gynarrive="' + escHtml(it.id) + '"' + (it.busy ? ' disabled' : '') + '>บันทึกว่ามาตรวจภายในแล้ว</button>';
+  }
   actions += '<button type="button" class="btn small sq-danger" data-sq-discard="' + escHtml(it.id) + '">ทิ้ง</button>';
   return '<div class="save-queue-item failed" data-sq-id="' + escHtml(it.id) + '">' +
     '❌ บันทึกไม่สำเร็จ: ' + escHtml(it.label) + ' — ' + escHtml(it.message || '') +
@@ -7639,6 +7643,9 @@ function renderSaveQueuePanel_() {
   panel.querySelectorAll('[data-sq-mergeold]').forEach(function (b) {
     b.addEventListener('click', function () { onSaveQueueMergeOld_(b.getAttribute('data-sq-mergeold')); });
   });
+  panel.querySelectorAll('[data-sq-gynarrive]').forEach(function (b) {
+    b.addEventListener('click', function () { onSaveQueueGynArrive_(b.getAttribute('data-sq-gynarrive')); });
+  });
   panel.querySelectorAll('[data-sq-discard]').forEach(function (b) {
     b.addEventListener('click', function () { onSaveQueueDiscard_(b.getAttribute('data-sq-discard')); });
   });
@@ -7696,6 +7703,39 @@ function onSaveQueueMergeOld_(id) {
   resetLogForm();
   restoreFormDraft_(it.draftSnapshot);
   mergeDraftIntoTodayRecord(it.dupRecord, it.structuredDraft);
+}
+
+// รอบ 159 W3 "บันทึกว่ามาตรวจภายในแล้ว" — เฉพาะ log ที่ล้มเพราะ code:'gynDueDup' + canArrive · ไม่แตะฟอร์มที่กำลังกรอก
+// สำเร็จ ⇒ เอารายการออกจากคิว + อัปเดตรายชื่อนรีเวช (GYN_DUE_ / GYN_ALL_ROWS_) แบบเดียวกับ onGynDueArrive_ · ล้ม ⇒ คงรายการ + toast
+function onSaveQueueGynArrive_(id) {
+  var it = saveQueueFind_(id);
+  if (!it || it.kind !== 'log' || !it.gynDue || !it.gynDueCanArrive || it.busy) return;
+  var due = it.gynDue;
+  it.busy = true;
+  renderSaveQueuePanel_();
+  apiCall('gynArrived', { staffKey: STATE.staffKey, staffName: STATE.staffName, recordId: due.recordId, date: due.gynDate, arrived: true }).then(function (resp) {
+    it.busy = false;
+    if (resp && resp.status === 'ok') {
+      var saved = (typeof resp.gynArrived === 'string' && resp.gynArrived) ? resp.gynArrived : due.gynDate;
+      saveQueueRemove_(id);
+      saveQueueCollapse_();
+      renderSaveQueuePanel_();
+      showToast('บันทึกว่ามาตรวจภายในแล้ว');
+      if (typeof GYN_DUE_ !== 'undefined' && GYN_DUE_.date === due.gynDate && Array.isArray(GYN_DUE_.rows)) {
+        GYN_DUE_.rows.forEach(function (r) { if (r.recordId === due.recordId) r.gynArrived = saved; });
+        if (typeof gynDueRender_ === 'function') gynDueRender_();
+      }
+      if (typeof GYN_ALL_ROWS_ !== 'undefined' && typeof GYN_SHOWN_DATE !== 'undefined' && GYN_SHOWN_DATE === due.gynDate) {
+        GYN_ALL_ROWS_.forEach(function (r) { if (r && r.recordId === due.recordId) r.gynArrived = saved; });
+        if (CU_VIEW === 'gyn' && GYN_ROWS_READY_ && typeof renderGynArrivedBox_ === 'function') renderGynArrivedBox_();
+      }
+    } else {
+      renderSaveQueuePanel_();
+      if (!resp || resp.message !== NEED_POINT_STAFF_MSG_) { // ด่าน signin ของ apiCall โชว์ toast เองแล้ว
+        showToast((resp && resp.message) ? String(resp.message) : 'บันทึกไม่สำเร็จ — ลองใหม่');
+      }
+    }
+  });
 }
 
 // W2 "ทิ้ง" — ลบรายการทิ้ง ข้อมูลที่กรอกไว้หายจริง (ไม่มีการเก็บ localStorage ตามสเปก — ปิดหน้าไปคิวก็หายอยู่แล้ว)
@@ -8077,6 +8117,7 @@ function sendQueuedSave_(qid) {
         queued.message = msg;
         queued.canResend = false;
         if (!isEdit && resp && resp.code === 'duplicate') queued.dupRecord = resp.record || null;
+        if (!isEdit && resp && resp.code === 'gynDueDup') { queued.gynDue = resp.gynDue || null; queued.gynDueCanArrive = resp.canArrive === true; } // รอบ 159 W1
         SAVE_QUEUE_FLASH_ = true; // รอบ 38 W1: ล้มใหม่ขณะแผงพับ ⇒ แถบเด้ง 1 ครั้ง
         renderSaveQueuePanel_();
       }
@@ -10239,6 +10280,7 @@ function paSave_() {
     } else if (resp && resp.code === 'duplicate') {
       PRE_ACTIVATE.srvHErr = msg; PRE_ACTIVATE.srvHFor = payload.patientHn;
     } else {
+      if (resp && resp.code === 'gynDueDup') msg += ' — กด "มาแล้ว" ที่แถบนัดตรวจภายในด้านบน'; // รอบ 159 m1: ทางเติมคิวไม่มีปุ่มในแผงคิว
       paSetErr_('paError', msg + (resp && resp.networkError ? ' — กดบันทึกอีกครั้งได้ (ระบบกันบันทึกซ้ำให้)' : ''));
     }
     paRefresh_();
