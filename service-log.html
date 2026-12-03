@@ -163,6 +163,10 @@
   }
   header.topbar .wrap { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
   header.topbar h1 { color: #fff; font-size: 18px; }
+  /* รอบ 160 (เจ้าของ 2026-12-03 "ย้ายให้อยู่ตรงกลาง"): หัวกระดาน · ดรอปดาวน์จุด/ผู้บันทึก · แถบปุ่มนำทาง จัดกึ่งกลาง (เดิมชิดซ้าย) */
+  header.topbar .wrap { justify-content: center; text-align: center; }
+  header.topbar .wrap .row { justify-content: center; }
+  header.topbar select { text-align: left; }
   header.topbar .point-name { font-weight: 700; }
 
   /* รอบ 62 (เจ้าของ 2026-10-07): "รายชื่อตรวจสุขภาพ เพิ่ม scroll ขึ้นสุด ลงสุด ได้" ⇒ ปุ่มลอยคู่ ▲/▼ ชิดขอบขวา กึ่งกลางจอแนวตั้ง
@@ -2918,7 +2922,8 @@ var BOTH_BREAST_MSG = 'เลือกได้อย่างเดียว: M
 // ไม่มีคีย์ในนี้ ⇒ ใช้ item.name ตามปกติ (เผื่ออนาคตแท็บอื่นอยากมีชื่อแสดงบนกระดานต่างจากชื่อจริง)
 // รอบ 36 (W1, เจ้าของสั่ง): ตัวใหญ่ทุกจุด "CA BREAST" (เดิมรอบ 35 ใส่ 'CA breast' ตัวเล็ก) — จุดเดียวที่ต้องแก้
 // เพราะทุกจุดที่แสดงผล (การ์ดเมนู/ปุ่มสลับ/หัวแท็บ/หัวโหมดแคป/confirm ลบ) อ่านผ่าน spBoardTabDisplayName_() ที่นี่
-var SP_BOARD_TAB_NAME = { mmg: 'CA BREAST' };
+// รอบ 160 (เจ้าของสั่ง 2026-12-03): เปลี่ยนชื่อแสดงจาก "CA BREAST" เป็น "MMG & U/S BREAST" (ตัวสะกดตามที่เจ้าของพิมพ์) — id 'mmg' ไม่เปลี่ยน
+var SP_BOARD_TAB_NAME = { mmg: 'MMG & U/S BREAST' };
 function spBoardTabDisplayName_(id) {
   var item = SPECIAL_SEND_BY_ID[id];
   return SP_BOARD_TAB_NAME[id] || (item ? item.name : '');
