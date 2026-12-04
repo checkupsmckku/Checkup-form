@@ -1019,6 +1019,11 @@
   #genderButtons, #progButtons, #pelvicButtons { display: grid; gap: 8px; }
   #genderButtons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #progButtons, #pelvicButtons { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); }
+  /* รอบ 161: ช่อง "วันที่ไปตรวจภายใน" ในฟอร์มบันทึก (ไม่ใช้ .field-label — ไม่ต้องมีเส้นคั่นบน) */
+  #logGynDateWrap { margin-top: 10px; max-width: 100%; }
+  #logGynDateWrap .log-gyn-label { display: block; margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+  #logGynDateWrap input[type="date"] { font-size: 16px; min-height: 44px; max-width: 100%; }
+  #logGynDateWrap .thd-btn { min-height: 44px; }
   #svcCheckup .opt-btn { justify-content: flex-start; padding: 12px 12px; }
   .prog-btn input:checked ~ .prog-check::before { content: "✓ "; font-weight: 800; }
   /* เจ้าของสั่ง 2026-09-20: แถวปุ่มคำนำหน้า — grid ที่ยืดตามจอ ต้องไม่ล้นแนวนอนที่จอแคบ (390px) */
@@ -2035,6 +2040,14 @@
                       <label class="opt-btn"><input type="radio" name="pelvic" value="pap"> Pap smear <span class="opt-price" data-pelvic="pap"></span></label>
                       <label class="opt-btn"><input type="radio" name="pelvic" value="thinprep"> Thinprep <span class="opt-price" data-pelvic="thinprep"></span></label>
                       <label class="opt-btn"><input type="radio" name="pelvic" value="thinprep_hpv"> Thinprep + HPV <span class="opt-price" data-pelvic="thinprep_hpv"></span></label>
+                    </div>
+                    <!-- รอบ 161: วันที่ไปตรวจภายในตั้งแต่ตอนบันทึก · แสดงเฉพาะ pap/thinprep/thinprep_hpv + ไม่ใช่ pelvicsun + ไม่ใช่โหมดล่วงหน้า (syncLogGynDate_) · no-print -->
+                    <div id="logGynDateWrap" class="no-print" hidden>
+                      <label class="log-gyn-label" for="logGynDate">วันที่ไปตรวจภายใน (ว่าง = วันเดียวกับวันตรวจสุขภาพ)</label>
+                      <span class="cu-date-cell">
+                        <input type="date" id="logGynDate" data-closed-days="gyn" data-service-date="">
+                        <span class="cu-date-err-msg"></span>
+                      </span>
                     </div>
                   </div>
 
@@ -4854,6 +4867,40 @@ function updatePelvicSection(checkupOn, gender) {
     noRadio.disabled = pelvicOnly;
     if (noRadio.parentElement) noRadio.parentElement.hidden = pelvicOnly;
   }
+  if (typeof syncLogGynDate_ === 'function') syncLogGynDate_(); // รอบ 161
+}
+
+/* รอบ 161 — ช่อง "วันที่ไปตรวจภายใน" ในฟอร์มบันทึก/แก้ไข (#logGynDate)
+   แสดงเมื่อ: แผงตรวจสุขภาพเปิด (มีโปรแกรม) + หญิง + pelvic ∈ pap/thinprep/thinprep_hpv + โปรแกรม ≠ pelvicsun + ไม่ใช่โหมดล่วงหน้า
+   ไม่เข้าเงื่อนไข ⇒ ซ่อน + ล้างค่า + ล้างกรอบแดง · data-service-date/min = วันตรวจสุขภาพ (แก้ไขแถว = วันของแถว) */
+function logGynServiceDate_() {
+  if (STATE.editingId && STATE.editingDate) return STATE.editingDate;
+  return serviceDateValue_();
+}
+function logGynDateShown_() {
+  var w = qs('logGynDateWrap');
+  return !!(w && !w.hidden);
+}
+function logGynDateValue_() {
+  var el = qs('logGynDate');
+  return el ? String(el.value || '').trim() : '';
+}
+function syncLogGynDate_() {
+  var wrap = qs('logGynDateWrap'), input = qs('logGynDate');
+  if (!wrap || !input) return;
+  var program = getSelectedProgram();
+  var show = !!(program && program !== 'pelvicsun' && getSelectedGender() === 'female' &&
+    isPelvicChosen_(getSelectedPelvic()) && !isPreMode_());
+  var sd = show ? logGynServiceDate_() : '';
+  input.setAttribute('data-service-date', sd);
+  if (sd) input.setAttribute('min', sd); else if (input.removeAttribute) input.removeAttribute('min');
+  wrap.hidden = !show;
+  if (!show) {
+    if (input.value) input.value = '';
+    setDateFieldError(input, null);
+  } else {
+    setDateFieldError(input, gynDateReason_(input.value, sd)); // ข้อความ/กรอบแดงตามวันตรวจสุขภาพล่าสุด (วันที่รับบริการเปลี่ยนได้)
+  }
 }
 
 /* รอบ 117 — ล็อกฟอร์มตามโปรแกรม 'ตรวจภายในอย่างเดียว': ติ๊กหญิง + disable ปุ่มชาย · ซ่อน/disable 'นัดรับวันที่' ของช่องทาง + ล้างค่าถ้าเลือกอยู่
@@ -6139,6 +6186,9 @@ function validateForm(ctx) {
   } else if (ctx.checkupOn && ctx.deliveryMethod === DELIVERY_PICKUP_APPOINTMENT && ctx.pickupDate && pickupClosedReason(ctx.pickupDate)) {
     // รอบ 27 (C3): "นัดรับวันที่" ห้ามวันเสาร์/วันหยุด — ใช้ข้อความเหตุผลเดียวกับที่ขึ้นใต้ช่อง/ในปฏิทิน
     msg = pickupClosedReason(ctx.pickupDate);
+  } else if (typeof logGynDateShown_ === 'function' && logGynDateShown_() && logGynDateValue_() && gynDateReason_(logGynDateValue_(), logGynServiceDate_())) {
+    // รอบ 161 (W3): วันที่ไปตรวจภายในผิดกติกา (วันอาทิตย์ / ก่อนวันตรวจสุขภาพ) ⇒ บล็อกปุ่มบันทึก · เซิร์ฟเวอร์ตรวจซ้ำ
+    msg = gynDateReason_(logGynDateValue_(), logGynServiceDate_());
   // เจ้าของยกเลิกกติกา "วัคซีนบังคับ HN" เมื่อ 2026-09-21 (1 บันทึก = 1 คน อยู่แล้ว ไม่ต้องพึ่ง HN) — เดิมมีด่าน
   // ctx.vaccineOn && !ctx.patientHn อยู่ตรงนี้ ตอนนี้ลบทิ้งแล้ว (ด่านรูปแบบ HN ด้านล่างยังทำงานเหมือนเดิมถ้ากรอกมาผิด)
   } else if (ctx.specialOn && (!ctx.patientName || !ctx.patientHn)) {
@@ -6519,6 +6569,7 @@ function resetLogForm() {
   document.querySelectorAll('input[name="pelvic"]').forEach(function (r) { r.checked = false; });
   clearMedLabPelvic_(); // รอบ 123 (W6)
   if (qs('pickupDate')) qs('pickupDate').value = ''; // รอบ 21 (2026-09-20)
+  if (qs('logGynDate')) qs('logGynDate').value = ''; // รอบ 161: ล้างร่าง ⇒ ล้างวันที่ไปตรวจภายใน (ซ่อน/แสดงตาม recalcTotals ท้ายฟังก์ชัน)
   updatePickupDateVisibility(''); // ซ่อนช่องวันนัดกลับไปด้วย ไม่ใช่แค่ล้างค่า
   qs('queueSelect').value = '';
   qs('patientName').value = '';
@@ -6581,6 +6632,7 @@ function exitEditMode() {
   labAddResetState_(); // รอบ 125 (W5): ออกจากโหมดแก้ไข ⇒ ปลด disabled + ปลดติ๊กทั้งหมด
   setSubmitLabel('บันทึก');
   qs('editBanner').hidden = true;
+  if (typeof syncLogGynDate_ === 'function') syncLogGynDate_(); // รอบ 161: ออกจากโหมดแก้ไข ⇒ วันอ้างอิงกลับเป็นวันที่รับบริการ
   if (typeof applyVaxCountPointMode_ === 'function') applyVaxCountPointMode_(true); // รอบ 119ฉ (V4): ออกจากโหมดแก้ไข ⇒ จุดนับ vaccine ซ่อนแผงกลับ (ไม่ recalc — resetLogForm ทำต่อเอง)
 }
 
@@ -7060,6 +7112,9 @@ function enterEditMode(rec) {
   var pickupEditEl = qs('pickupDate');
   if (pickupEditEl) pickupEditEl.value = rec.pickupDate || '';
   updatePickupDateVisibility(rec.deliveryMethod || '');
+  // รอบ 161 (W5): แสดงค่า วันที่ไปตรวจภายใน ที่บันทึกไว้ (ต้องหลังติ๊กโปรแกรม/เพศ/pelvic ครบ · sync ก่อนเพื่อให้ช่องแสดง + ตั้งวันอ้างอิงเป็นวันของแถว)
+  syncLogGynDate_();
+  if (qs('logGynDate') && logGynDateShown_()) qs('logGynDate').value = rec.gynDate || '';
 
   var checkupAmountVal = (rec.totals && typeof rec.totals.checkup === 'number') ? rec.totals.checkup : 0;
   qs('checkupAmount').value = hasCheckup ? String(checkupAmountVal) : '';
@@ -7286,6 +7341,8 @@ function mergeDraftIntoTodayRecord(rec, draft) {
     var pickupMergeEl = qs('pickupDate'); // รอบ 21 (2026-09-20)
     if (pickupMergeEl) pickupMergeEl.value = draft.pickupDate || '';
     updatePickupDateVisibility(draft.deliveryMethod || '');
+    syncLogGynDate_(); // รอบ 161: ร่างที่รวมเข้าแถวเดิม — pelvic ของร่างติ๊กแล้ว ⇒ แสดงช่อง + คืนค่าของร่าง
+    if (qs('logGynDate') && logGynDateShown_()) qs('logGynDate').value = draft.gynDate || '';
     qs('checkupAmount').value = String(draft.checkupAmount || 0);
     qs('deliveryMethod').value = draft.deliveryMethod || '';
   }
@@ -7851,7 +7908,8 @@ function onSubmitLog(e) {
     medCertLabAmount: medCertLabAmount, labFollowup: labFollowup, labFollowupFree: labFollowupFree,
     specialRegIds: specialRegIds, queue: queue, patientName: patientName, patientPrefix: patientPrefix,
     labTrackAdd: getLabAddIds_(), // รอบ 125 (W3)
-    labTrackOtherText: getLabAddOtherText_() // รอบ 128
+    labTrackOtherText: getLabAddOtherText_(), // รอบ 128
+    gynDate: logGynDateShown_() ? logGynDateValue_() : '' // รอบ 161 (W6)
   };
 
   // รอบ 28 (2026-09-23) W1 (ข้อ 1) — ห้ามชื่อ-สกุล/HN ซ้ำในวันเดียวกัน: เช็คกับ LAST_TODAY_RECORDS ก่อน (จุดบริการ
@@ -7921,6 +7979,9 @@ function onSubmitLog(e) {
   };
   // รอบ 117: ช่องทางจากฟอร์มของโปรแกรมนี้ = ช่องทางส่งผลตรวจภายใน · โปรแกรมอื่นต้องไม่มีคีย์ pelvicMethod เหมือนเดิม (รอบ 24)
   if (isPelvicOnlyProgram_(program)) payload.pelvicMethod = deliveryMethod;
+  // รอบ 161 (W4): ช่องแสดง ⇒ ส่ง gynDate (รวม '' ตอนแก้ไขเพื่อล้าง) · ซ่อน ⇒ ไม่ส่งคีย์ (เซิร์ฟเวอร์ไม่แตะคอลัมน์) · โหมดล่วงหน้าออกไปทาง onSubmitPre_ แล้ว
+  // แก้ไขแถว: ส่งเฉพาะเมื่อค่าต่างจากที่โหลดเข้าฟอร์ม (แคชอาจเก่ากว่าชีต เช่น ตั้งวันในกล่องรายชื่อตรวจสุขภาพ/อีกเครื่อง ⇒ ห้ามส่ง '' ทับเงียบ ๆ) · ล้าง (X→'') และเปลี่ยน (X→Y) ยังส่ง · บันทึกใหม่ส่งเสมอ
+  if (logGynDateShown_() && (!isEdit || logGynDateValue_() !== String((EDIT_MODAL.originalRec && EDIT_MODAL.originalRec.gynDate) || ''))) payload.gynDate = logGynDateValue_();
   if (isEdit) payload.recordId = STATE.editingId;
   if (!isEdit && e && e.preId) payload.preId = e.preId; // รอบ 81 (W6): "ใช่ คนนี้"
   else if (!isEdit && STATE.arrivePreId) payload.preId = STATE.arrivePreId; // รอบ 84 (W4): คนนัดที่เลือกจากช่อง 🔎 (resetLogForm ท้ายฟังก์ชันล้างให้เอง)
@@ -21069,6 +21130,10 @@ document.addEventListener('DOMContentLoaded', function () {
   if (qs('pickupDate')) {
     qs('pickupDate').addEventListener('input', recalcTotals);
     qs('pickupDate').addEventListener('change', recalcTotals);
+  }
+  if (qs('logGynDate')) { // รอบ 161: เลือกวันแล้ว validateForm ต้องรันใหม่ (ปุ่มบันทึก/ข้อความ error) — ปฏิทินไทยยิงทั้ง input และ change
+    qs('logGynDate').addEventListener('input', recalcTotals);
+    qs('logGynDate').addEventListener('change', recalcTotals);
   }
   // 🐞 แก้ 2026-09-13: ช่องนี้ไม่เคยมี listener มาตั้งแต่วันที่สร้าง (2026-09-11) ⇒ ติ๊ก/ติ๊กออกด้วยมือแล้ว
   // ยอดรวมกับป้ายราคาไม่เปลี่ยน (ค้างเรตเดิม) ทั้งที่ onSubmitLog() อ่าน .checked สด ๆ ⇒ ยอดบนจอ ≠ ยอดที่ลงชีต
