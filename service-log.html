@@ -79,6 +79,21 @@
   .btn.danger { background: var(--danger); }
   .btn.accent { background: var(--accent); }
   .btn.small { padding: 6px 10px; min-height: 32px; font-size: 14px; font-weight: 500; }
+  /* รอบ 163 (D8): แถบปุ่มบนสุด — 📅 เล็กกว่าปุ่มอื่น · 📣 ท้ายแถบใหญ่/ตัวหนา (ไม่ใช้ .small) */
+  .btn.small.nav-link-mini { padding: 3px 8px; min-height: 26px; font-size: 12px; font-weight: 400; }
+  .btn.nav-link-big { font-weight: 700; }
+  /* จอแคบ (มือถือ): ย่อปุ่มแถบบนสุดให้ยังอยู่ 3 แถว — ปุ่ม 📄 ที่เพิ่มทำให้แถบสูงขึ้นจนแผงคิวบันทึกทับช่องคิว (test_round34_web 11a.390.4) */
+  @media (max-width: 600px) {
+    .btn.nav-link { padding: 4px 6px; min-height: 30px; font-size: 12.5px; }
+    .btn.nav-link.nav-link-mini { padding: 3px 7px; min-height: 26px; font-size: 12px; }
+  }
+  /* รอบ 163: หน้า 📄 รายชื่อใบรับรองแพทย์ */
+  #medCertListScreen .mc-badge { display: inline-block; background: #fdeaea; color: #b3261e; border: 1px solid #e6a3a0; border-radius: 10px; padding: 1px 8px; font-size: 13px; font-weight: 700; margin-right: 6px; }
+  #medCertListScreen .mc-doctor { width: 100%; min-width: 140px; font-size: 16px; }
+  #medCertListScreen td.mc-left, #medCertListScreen th.mc-left { text-align: left; }
+  #medCertListScreen td.mc-money { text-align: right; white-space: nowrap; }
+  #medCertListScreen .mc-footer { margin-top: 12px; font-weight: 700; }
+  #medCertListScreen > .wrap { max-width: 1200px; }
   /* รอบ 108: ปุ่ม "ไม่มีค่าใช้จ่าย" (ฟังผล Lab) — สถานะกดไว้ */
   #btnLabFree { min-height: 44px; }
   #btnLabFree.is-active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 700; }
@@ -1854,12 +1869,14 @@
       <div class="row" style="gap:6px;flex-wrap:wrap;">
         <button type="button" class="btn secondary small nav-link" data-target="today">📋 ยอดบริการ</button>
         <button type="button" class="btn secondary small nav-link" data-target="checkupTable">🩺 รายชื่อตรวจสุขภาพ</button>
+        <!-- รอบ 163 (D1/D8): 📄 ต่อจาก 🩺 รายชื่อตรวจสุขภาพ · 📅 เล็กลง ย้ายมาแทนที่ 📣 · 📣 ย้ายไปท้ายแถบ ใหญ่/ตัวหนา (ทุกปุ่มกดได้ทุกจุด — ผูกด้วย .nav-link[data-target] ตัวเดียวกัน) -->
+        <button type="button" class="btn secondary small nav-link" data-target="medCertList" id="mcNavBtn">📄 รายชื่อใบรับรองแพทย์</button>
         <button type="button" class="btn secondary small nav-link" data-target="pending">📮 ติดตามผล</button>
         <button type="button" class="btn secondary small nav-link" data-target="report">📊 สถิติ</button>
-        <button type="button" class="btn secondary small nav-link" data-target="spBoard">📣 ส่งตรวจพิเศษ</button>
-        <button type="button" class="btn secondary small nav-link" data-target="dq" id="dqNavBtn">🩺 คิวพบแพทย์</button>
         <!-- รอบ 88 (E1): เห็นเฉพาะจุดคีย์ order กับจุดทำนัดหมาย — syncApptNavBtn_() สลับ hidden ตามจุด (เรียกจาก applyPointLayout) -->
-        <button type="button" class="btn secondary small nav-link" data-target="appt" id="apptNavBtn" hidden>📅 ลงรายชื่อตามนัด</button>
+        <button type="button" class="btn secondary small nav-link nav-link-mini" data-target="appt" id="apptNavBtn" hidden>📅 ลงรายชื่อตามนัด</button>
+        <button type="button" class="btn secondary small nav-link" data-target="dq" id="dqNavBtn">🩺 คิวพบแพทย์</button>
+        <button type="button" class="btn secondary nav-link nav-link-big" data-target="spBoard" id="spNavBtn">📣 ส่งตรวจพิเศษ</button>
       </div>
     </div>
   </header>
@@ -2500,6 +2517,24 @@
       <div id="cuListWrap" hidden></div>
       <!-- รอบ 119ช: มุมมอง "รายชื่อส่งนรีเวช" (อิงวันที่ #cuDate · ดู/พิมพ์อย่างเดียว) — วาดเองทั้งก้อนใน renderGynList_() -->
       <div id="cuGynWrap" hidden></div>
+    </div>
+  </div>
+
+  <!-- ---------- รอบ 163 — 📄 รายชื่อใบรับรองแพทย์ (SPEC_รอบ163) · ดู + ติดตาม · แก้ได้เฉพาะชื่อแพทย์ (+ ✏ เปิดหน้าต่างแก้ไขแถว) · ไม่มีปุ่มพิมพ์ ---------- -->
+  <div id="medCertListScreen" style="display:none;">
+    <div class="wrap">
+      <button type="button" class="btn secondary small no-print" data-back-menu style="margin-bottom:10px;">← กลับหน้าบันทึก</button>
+      <div class="card no-print">
+        <h2 style="margin-top:0;">รายชื่อใบรับรองแพทย์</h2>
+        <label class="field-label" for="mcDate">วันที่</label>
+        <input type="date" id="mcDate">
+        <label class="field-label" for="mcSearch">ค้นหา</label>
+        <input type="search" id="mcSearch" autocomplete="off" placeholder="ค้นหา คิว / HN / ชื่อ">
+        <p id="mcHint" class="muted" hidden></p>
+      </div>
+      <h2 id="mcHeading" style="margin-top:14px;"></h2>
+      <div id="mcBody"></div>
+      <div id="mcFooter" class="mc-footer"></div>
     </div>
   </div>
 
@@ -3756,13 +3791,17 @@ function updatePersonCardLabels() {
   if (queueLabelEl) queueLabelEl.textContent = checkupOn ? 'คิว *' : 'คิว';
   // เจ้าของยกเลิกกติกา "วัคซีนบังคับ HN" เมื่อ 2026-09-21 (1 บันทึก = 1 คน อยู่แล้ว ไม่ต้องพึ่ง HN)
   // ⇒ HN บังคับเฉพาะตรวจสุขภาพ/ส่งตรวจพิเศษเหมือนเดิม (เดิมเคยบังคับวัคซีนด้วยตามคำสั่ง 2026-09-18)
-  var needHn = needPerson || getMedCertNums().labAmount > 0 || isMedLabSpecialOn(); // รอบ 120: อ่านผ่าน getMedCertNums() (แหล่งเดียว) ไม่อ่าน #medCertLabAmount ตรง ๆ // รอบ 68: ใบรับรองแพทย์มี lab บังคับ HN ด้วย · รอบ 70: รวมติ๊ก EKG/ตรวจสายตา/ตาบอดสี
+  // รอบ 162: เงื่อนไข "ใบรับรองแพทย์มี Lab" เดียวกับด่านใน validateForm (ยอด Lab · DF ฟังผล Lab · ไม่มีค่าใช้จ่าย · EKG/ตา/ตาบอดสี)
+  var mcNums_ = getMedCertNums();
+  var labCtx_ = mcNums_.labAmount > 0 || mcNums_.labFollowup > 0 || !!mcNums_.labFree || isMedLabSpecialOn();
+  var needHn = needPerson || labCtx_; // รอบ 120: อ่านผ่าน getMedCertNums() (แหล่งเดียว) ไม่อ่าน #medCertLabAmount ตรง ๆ // รอบ 68: ใบรับรองแพทย์มี lab บังคับ HN ด้วย · รอบ 70: รวมติ๊ก EKG/ตรวจสายตา/ตาบอดสี
+  var needName = needPerson || labNameCtx_(mcNums_.labAmount, mcNums_.labFollowup, mcNums_.labFree, isMedLabSpecialOn(), mcNums_.n5 + mcNums_.nDriver, mcNums_.abroad); // รอบ 162 (เจ้าของ 2026-12-04): ใบรับรองแพทย์มี Lab บังคับชื่อ-นามสกุลด้วย (แทนกติกา "ชื่อไม่บังคับ" ของรอบ 68/118) · L1b ยกเว้นใบทั่วไป + รับรองผล
   var preM = (typeof isPreMode_ === 'function') && isPreMode_(); // รอบ 81: โหมดล่วงหน้า HN แสดงแต่ไม่บังคับ
-  if (preM) needHn = false;
+  if (preM) { needHn = false; needName = needPerson; } // รอบ 162: โหมดล่วงหน้าไม่มีด่าน Lab (recalcTotals ตั้งค่า Lab เป็น 0) ⇒ ป้ายชื่อไม่ขึ้นดาวจาก Lab ที่ค้าง
   if (hnLabelEl) hnLabelEl.textContent = needHn ? 'HN *' : 'HN';
-  if (nameLabelEl) nameLabelEl.textContent = needPerson ? 'ชื่อ-นามสกุลผู้รับบริการ *' : 'ชื่อ-นามสกุลผู้รับบริการ';
+  if (nameLabelEl) nameLabelEl.textContent = needName ? 'ชื่อ-นามสกุลผู้รับบริการ *' : 'ชื่อ-นามสกุลผู้รับบริการ';
   if (hnEl) hnEl.placeholder = preM ? 'ไม่บังคับ (ลงล่วงหน้า)' : (needHn ? reqPh : normalPh);
-  if (nameEl) nameEl.placeholder = needPerson ? reqPh : normalPh;
+  if (nameEl) nameEl.placeholder = needName ? reqPh : normalPh;
 }
 
 /* รอบ 8 (แก้เพิ่ม 2026-09-03 ตามคำสั่งเจ้าของ) — prefix ของคิวเป็นของ "แถว" ไม่ใช่ของ "หน้าที่เปิดอยู่"
@@ -5275,6 +5314,11 @@ function getMedCertNums() {
     abroad: abroad
   };
 }
+// รอบ 162 L1b (เจ้าของ 2026-12-04): ใบรับรองแพทย์มี Lab บังคับชื่อ — ยกเว้น "ใบทั่วไป + รับรองผล"
+// (ใบ 5 โรค/ขับขี่ + มีแค่ DF ฟังผล Lab · ไม่ใช่ไปต่างประเทศ) ⇒ บังคับแค่ HN · ด่าน HN ยังใช้เงื่อนไข Lab เดิมทั้งหมด
+function labNameCtx_(labAmount, labFollowup, labFree, medLabSpecialOn, nCert, abroad) {
+  return labAmount > 0 || !!labFree || !!medLabSpecialOn || (labFollowup > 0 && (!(nCert > 0) || !!abroad));
+}
 // รอบ 91 (G, แก้ 2026-10-21): DF พบแพทย์ฟังผล Lab = ยอดเงินบาทที่พิมพ์เอง (int >= 0 · ไม่ใช่ตัวเลข ⇒ 0) · ไม่มีราคาในแท็บราคาแล้ว
 function getLabFollowupNum_() {
   var el = qs('labFollowup');
@@ -6198,6 +6242,10 @@ function validateForm(ctx) {
     // รอบ 68 (2026-10-08, เจ้าของสั่ง): ใบรับรองแพทย์มี lab บังคับ HN (ชื่อไม่บังคับ) · ฝั่งเว็บเท่านั้น เหตุผลเดียวกับด่านตรวจสุขภาพ
     // รอบ 70 (เจ้าของสั่ง 2026-10-07): ติ๊ก EKG/ตรวจสายตา/ตาบอดสี (ctx.medLabSpecialOn) บังคับแค่ HN เหมือนกัน · ฝั่งเซิร์ฟเวอร์บังคับด้วยข้อความเดียวกัน
     msg = 'ใบรับรองแพทย์มี lab ต้องกรอก HN';
+  } else if (labNameCtx_(ctx.labAmount, ctx.labFollowup, ctx.labFree, ctx.medLabSpecialOn, ctx.nCert, ctx.abroad) && !ctx.patientName) {
+    // รอบ 162 (เจ้าของ 2026-12-04): ใบรับรองแพทย์มี Lab บังคับชื่อ-นามสกุลด้วย — ทุกกรณีของแผง Lab · ฝั่งเว็บเท่านั้น
+    // ใช้กับการแก้ไขแถวเก่าด้วย (ต้องเติมชื่อก่อนบันทึก) · ใบรับรองทั่วไปไม่มี Lab ยังไม่บังคับชื่อ (รอบ 98 เดิม)
+    msg = 'ใบรับรองแพทย์มี lab ต้องกรอกชื่อ-นามสกุล';
   // รอบ 108: ถอดด่าน D16 ข (พิมพ์ยอด Lab แล้วต้องติ๊กส่งตรวจพิเศษ/กด "ไม่มีตรวจเพิ่ม") พร้อมปุ่มนั้น — พิมพ์ยอด Lab แล้วบันทึกได้เลย
   } else if (ctx.patientHn && !isValidHn(ctx.patientHn)) {
     msg = 'HN ต้องเป็นตัวอักษรภาษาอังกฤษ 2 ตัว ตามด้วยตัวเลข 4 หลัก (เช่น AB1234)';
@@ -8157,6 +8205,7 @@ function sendQueuedSave_(qid) {
       // รอบ 81 (W6): log+preId สำเร็จ ⇒ แถวรอมาถูกผูกเป็น 'มาแล้ว' — โหลด PRE_TODAY/การ์ดใหม่ · รอบ 119: เซิร์ฟเวอร์ผูกอัตโนมัติ (resp.pre) ก็โหลดใหม่เช่นกัน
       if (!isEdit && (payload.preId || resp.pre) && typeof reloadPreAfterAction_ === 'function') reloadPreAfterAction_();
       if (isEdit) refreshPendingAfterEdit_(); // รอบ 75: แก้ไขสำเร็จ (เช่น เปลี่ยนช่องทางรับผล) ⇒ ถ้าอยู่หน้า "ติดตามผล" โหลด pending ใหม่
+      if (isEdit && typeof mcRefreshAfterEdit_ === 'function') mcRefreshAfterEdit_(); // รอบ 163: ถ้าอยู่หน้า 📄 รายชื่อใบรับรองแพทย์ ⇒ โหลดใหม่ (ชื่อที่เติมแล้วป้ายแดงหาย)
     } else if (resp && resp.networkError && queued && !isEdit && payload.clientReqId) {
       // รอบ 38 W3: log + เน็ตหลุด ⇒ สถานะ 'checking' แล้วถาม logStatus เองสูงสุด 3 ครั้ง (ไม่ loadToday() ตอนนี้ — เน็ตหลุดอยู่
       // loadToday() ทำตอนรู้ผลใน checkLogStatusThenSettle_)
@@ -8829,6 +8878,13 @@ function onEditRecordClick(recordId, src) {
   if (src === 'pending') {
     for (var pi = 0; pi < PENDING_RECORDS.length; pi++) {
       if (PENDING_RECORDS[pi].recordId === recordId) { rec = PENDING_RECORDS[pi]; break; }
+    }
+  }
+  // รอบ 163 (O6): กด ✏ จากหน้า 📄 รายชื่อใบรับรองแพทย์ ⇒ ใช้แถวจากแคชของหน้านั้นก่อน (ชุดเดียวกับที่ตารางโชว์)
+  if (src === 'mc') {
+    var mcList = (typeof MC_CACHE === 'object' && MC_CACHE && MC_CACHE.records) || [];
+    for (var mi = 0; mi < mcList.length; mi++) {
+      if (mcList[mi].recordId === recordId) { rec = mcList[mi]; break; }
     }
   }
   for (var i = 0; !rec && i < LAST_TODAY_RECORDS.length; i++) {
@@ -15340,6 +15396,254 @@ function loadCheckupTableRun_(view, isRetry) {
 }
 
 /* =========================================================================
+   รอบ 163 — 📄 รายชื่อใบรับรองแพทย์ (#medCertListScreen · SPEC_รอบ163_รายชื่อใบรับรองแพทย์.md)
+   แถว = ทุกแถวคิว M (mQueueNum_ > 0) ของวันที่เลือก ทุกจุดบริการ · ไม่รวมแถวยกเลิก · ข้อมูลจาก action 'today' + allPoints (แบบเดียวกับ 🩺 รายชื่อตรวจสุขภาพ) · แคชของตัวเอง (MC_CACHE)
+   แก้ได้เฉพาะ "แพทย์" (noteUpdate ผ่าน buildCuNotePayload_ ส่งค่าเดิมของแถวทุกช่อง — เซิร์ฟเวอร์เขียน consult จาก payload เสมอ) · ✏ เปิดหน้าต่างแก้ไขแถวเดิม · ไม่มีปุ่มพิมพ์
+   ⚠ ค่าจากชีต (ชื่อ/HN/รายการ/แพทย์) เข้า innerHTML ผ่าน escHtml() เสมอ
+   ========================================================================= */
+var MC_CACHE = { key: '', records: null, json: '' };
+var MC_SEQ = 0;
+var MC_LOADING = false;
+var MC_ERR = '';
+// ชนิดแถวสำหรับยอดท้ายรายชื่อ (D6) — แยกกันไม่ซ้ำ ตัวแรกที่เข้า = ชนิดของแถว · ลำดับแสดงตามตัวอย่างในสเปก
+var MC_TYPE_ORDER_ = [
+  { id: 'lab', label: 'มี Lab' }, { id: 'cert', label: 'ใบรับรองทั่วไป' }, { id: 'abroad', label: 'ไปต่างประเทศ' },
+  { id: 'vaccine', label: 'วัคซีน' }, { id: 'pelvic', label: 'ตรวจภายในอย่างเดียว' }, { id: 'other', label: 'อื่น ๆ' }
+];
+function mcNum_(v) { var n = Number(v); return (isFinite(n) && n > 0) ? n : 0; }
+function mcHasReg_(rec, ids) {
+  var reg = (rec && rec.specialReg) || [];
+  for (var i = 0; i < ids.length; i++) if (reg.indexOf(ids[i]) !== -1) return true;
+  return false;
+}
+function mcIsAbroad_(rec) { return mcHasReg_(rec, ['abroad']); }
+function mcMedLabSpecialOn_(rec) { return mcHasReg_(rec, MEDLAB_SPECIAL_IDS); }
+function mcRowType_(rec) {
+  if (mcIsAbroad_(rec)) return 'abroad';
+  if (mcNum_(rec.medCertLabAmount) > 0 || mcNum_(rec.labFollowup) > 0 || !!rec.labFollowupFree || mcMedLabSpecialOn_(rec)) return 'lab'; // รวม "ใบทั่วไป + รับรองผล" (DF อย่างเดียว) = มี Lab
+  if (mcNum_(rec.medCert5) + mcNum_(rec.medCertDriver) > 0) return 'cert';
+  if (mcNum_(rec.vaccineCount) > 0 || (rec.vaccineCodes && rec.vaccineCodes.length > 0)) return 'vaccine';
+  if (isPelvicOnlyProgram_(rec.program)) return 'pelvic';
+  return 'other';
+}
+// D5/D5b: ป้ายแดง "ยังไม่มีชื่อ" เฉพาะแถวที่กติกาบังคับชื่อ (labNameCtx_ ตัวเดียวกับด่านบันทึก รอบ 162 L1b) หรือไปต่างประเทศ
+function mcNeedsName_(rec) {
+  if (String((rec && rec.patientName) || '').trim()) return false;
+  if (mcIsAbroad_(rec)) return true;
+  return labNameCtx_(mcNum_(rec.medCertLabAmount), mcNum_(rec.labFollowup), !!rec.labFollowupFree, mcMedLabSpecialOn_(rec),
+    mcNum_(rec.medCert5) + mcNum_(rec.medCertDriver), false);
+}
+function mcRows_(records) {
+  return (records || []).filter(function (rec) {
+    return rec && rec.status !== 'ยกเลิก' && mQueueNum_(rec.queue) > 0;
+  }).sort(function (a, b) {
+    var d = mQueueNum_(a.queue) - mQueueNum_(b.queue);
+    if (d) return d;
+    var ta = String(a.time || ''), tb = String(b.time || '');
+    return ta < tb ? -1 : (ta > tb ? 1 : 0);
+  });
+}
+function mcFooterText_(rows) {
+  var counts = {}, total = 0;
+  rows.forEach(function (rec) {
+    var t = mcRowType_(rec);
+    counts[t] = (counts[t] || 0) + 1;
+    total += recordGrandTotal(rec);
+  });
+  var parts = ['รวม ' + rows.length + ' คน'];
+  MC_TYPE_ORDER_.forEach(function (t) { if (counts[t.id]) parts.push(t.label + ' ' + counts[t.id]); });
+  parts.push('ยอดเงินรวม ' + money(total) + ' บาท');
+  return parts.join(' · ');
+}
+function mcFindRec_(recordId) {
+  var list = MC_CACHE.records || [];
+  for (var i = 0; i < list.length; i++) if (list[i].recordId === recordId) return list[i];
+  return null;
+}
+function mcFillDoctorOptions_(rows) {
+  var list = qs('doctorNameOptions');
+  if (!list) return;
+  var have = {};
+  Array.prototype.forEach.call(list.querySelectorAll('option'), function (o) { have[o.value] = true; });
+  var nameMap = groupDoctorNames(rows.map(function (r) { return r.doctorName || ''; }));
+  var names = (CU_DOCTOR_NAMES || []).slice();
+  Object.keys(nameMap).forEach(function (k) { if (nameMap[k]) names.push(nameMap[k]); });
+  var add = '';
+  names.forEach(function (n) { if (n && !have[n]) { have[n] = true; add += '<option value="' + escHtml(n) + '"></option>'; } });
+  if (add) list.insertAdjacentHTML('beforeend', add);
+}
+function mcRowHtml_(rec) {
+  var id = String(rec.recordId || '');
+  var name = String(rec.patientName || '').trim();
+  var nameHtml = '';
+  if (name) nameHtml = escHtml(String(rec.patientPrefix || '') + name);
+  else if (mcNeedsName_(rec)) {
+    nameHtml = '<span class="mc-badge" data-mc-noname="1">ยังไม่มีชื่อ</span>' +
+      '<button type="button" class="btn small no-print" data-mc-edit="' + escHtml(id) + '">✏ แก้ไข</button>';
+  }
+  var doctor = String(rec.doctorName || '');
+  return '<tr data-mc-row="' + escHtml(id) + '">' +
+    '<td>' + escHtml(rec.queue || '') + '</td>' +
+    '<td>' + escHtml(rec.patientHn || '') + '</td>' +
+    '<td class="mc-left">' + nameHtml + '</td>' +
+    '<td class="mc-left">' + escHtml(summarizeRecordParts(rec).join(' · ')) + '</td>' +
+    '<td class="mc-money">' + escHtml(money(recordGrandTotal(rec))) + '</td>' +
+    '<td><input type="text" class="mc-doctor" list="doctorNameOptions" autocomplete="off" maxlength="100"' +
+      ' data-mc-doctor="' + escHtml(id) + '" data-before="' + escHtml(doctor) + '" value="' + escHtml(doctor) + '" aria-label="แพทย์">' +
+      '<div class="cu-note-state mc-state" aria-live="polite"></div></td>' +
+    '</tr>';
+}
+function mcRender_() {
+  var body = qs('mcBody'), footer = qs('mcFooter'), heading = qs('mcHeading'), hint = qs('mcHint');
+  if (!body) return;
+  var dateStr = (qs('mcDate') && qs('mcDate').value) || todayStr();
+  if (heading) heading.textContent = 'รายชื่อใบรับรองแพทย์ - ' + cuHeadingDate_(dateStr);
+  var hit = !!(MC_CACHE.key === dateStr && MC_CACHE.records);
+  var html = '';
+  if (MC_ERR) {
+    html += '<div class="error-box" id="mcError">โหลดรายชื่อไม่สำเร็จ (' + escHtml(MC_ERR) + ') <button type="button" class="btn small" data-mc-retry="1">ลองใหม่</button></div>';
+  }
+  var footText = '';
+  if (hit) {
+    var rows = mcRows_(MC_CACHE.records);
+    var rawQ = (qs('mcSearch') && qs('mcSearch').value || '').trim();
+    var shown = rows.filter(function (rec) { return recordMatchesQuery(rec, rawQ); });
+    if (rows.length === 0) {
+      html += '<p class="muted" id="mcEmpty">ไม่มีรายการคิว M ของวันนี้</p>';
+    } else if (shown.length === 0) {
+      html += '<p class="muted" id="mcNoMatch">ไม่พบรายการที่ตรงกับคำค้น</p>';
+    } else {
+      html += '<div class="scroll-x"><table class="report-table cu-table mc-table" id="mcTable"><thead><tr>' +
+        '<th>คิว</th><th>HN</th><th class="mc-left">ชื่อ-สกุล</th><th class="mc-left">รายการ</th><th>ยอดเงิน</th><th>แพทย์</th>' +
+        '</tr></thead><tbody>' + shown.map(mcRowHtml_).join('') + '</tbody></table></div>';
+    }
+    if (hint) {
+      if (rawQ && rows.length > 0) { hint.hidden = false; hint.textContent = 'กำลังกรองด้วย "' + rawQ + '" — แสดง ' + shown.length + ' จาก ' + rows.length + ' คน (ยอดท้ายรายชื่อยังเป็นของทั้งวัน)'; }
+      else { hint.hidden = true; hint.textContent = ''; }
+    }
+    if (rows.length > 0) footText = mcFooterText_(rows); // D6: นับทั้งวันเสมอ ไม่เปลี่ยนตามคำค้น
+    mcFillDoctorOptions_(rows);
+  } else {
+    if (MC_LOADING) html += '<p class="muted" id="mcLoading">กำลังโหลด...</p>';
+    if (hint) { hint.hidden = true; hint.textContent = ''; }
+  }
+  body.innerHTML = html;
+  if (footer) footer.textContent = footText;
+}
+function mcTypingInBody_() {
+  var ae = document.activeElement, body = qs('mcBody');
+  return !!(ae && body && body.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
+}
+function loadMedCertList_(isRetry) {
+  var seq = ++MC_SEQ;
+  var dateStr = (qs('mcDate') && qs('mcDate').value) || todayStr();
+  var hit = !!(MC_CACHE.key === dateStr && MC_CACHE.records);
+  MC_LOADING = !hit;
+  if (!hit || isRetry === true) MC_ERR = '';
+  if (!hit || !mcTypingInBody_()) mcRender_();
+  apiCall('today', { staffKey: STATE.staffKey, point: STATE.point, date: dateStr, allPoints: true }, { timeoutMs: readTimeoutMs_() }).then(function (resp) {
+    if (seq !== MC_SEQ) return; // มีการโหลดใหม่/เปลี่ยนวันแทรก ⇒ ทิ้งคำตอบนี้
+    MC_LOADING = false;
+    if (isListResp_(resp)) {
+      var json = JSON.stringify(resp.records);
+      var same = MC_CACHE.key === dateStr && MC_CACHE.json === json;
+      var typing = hit && mcTypingInBody_();
+      MC_ERR = '';
+      if (!same) MC_CACHE = { key: dateStr, records: resp.records, json: json };
+      if (!typing) mcRender_(); // กำลังพิมพ์ชื่อแพทย์อยู่ในตาราง ⇒ ห้ามวาดทับ (เก็บแคชใหม่ไว้ รอบหน้าค่อยเห็น)
+    } else {
+      MC_ERR = badListRespMessage_(resp); // มีแถวเดิมของวันเดียวกัน ⇒ คงไว้ใต้กล่องแดง
+      if (!mcTypingInBody_()) mcRender_();
+    }
+  });
+}
+function mcOnShow_() {
+  ensureAutoToday_('mcDate');
+  loadMedCertList_(false);
+}
+function mcRefreshAfterEdit_() {
+  var scr = qs('medCertListScreen');
+  if (scr && scr.style.display === 'block') loadMedCertList_(false);
+}
+function mcSetState_(input, text, cls) {
+  var td = input.parentNode, st = td && td.querySelector('.mc-state');
+  if (!st) return;
+  st.textContent = text;
+  st.className = 'cu-note-state mc-state' + (cls ? ' ' + cls : '');
+}
+// บันทึกชื่อแพทย์ของแถว — ใช้ noteUpdate + buildCuNotePayload_ (ตัวประกอบเดียวกับรายชื่อตรวจสุขภาพ) · ช่องอื่นของแถวส่งค่าเดิมจากแคช (เซิร์ฟเวอร์เขียน consult/ส่งออกผลภายในจาก payload เสมอ)
+// ไม่ส่ง flags ใด ๆ ⇒ ไม่มีคีย์ sentDate/receivedDate/pickupDate/gynDate/labTrack/noDoctor/noOpdCard ⇒ เซิร์ฟเวอร์คงค่าเดิม
+function mcSaveDoctor_(input) {
+  var recordId = input.getAttribute('data-mc-doctor');
+  var rec = mcFindRec_(recordId);
+  if (!rec) return;
+  var newName = input.value.trim();
+  var before = input.getAttribute('data-before') || '';
+  if (input.__mcInflight) { input.__mcAgain = true; return; }
+  if (newName === before.trim()) return;
+  var values = {
+    doctorName: newName, consult: !!rec.consult,
+    consultCount: (typeof rec.consultCount === 'number') ? rec.consultCount : 0,
+    consultNote: rec.consultNote || '',
+    pelvicSentDate: rec.pelvicSentDate || '',
+    pelvicResendList: Array.isArray(rec.pelvicResendList) ? rec.pelvicResendList : []
+  };
+  var payload = buildCuNotePayload_(recordId, values, {}, before);
+  // ผู้ตรวจ M1: หน้านี้แก้แค่แพทย์ ⇒ ไม่ส่งคีย์วันส่งออกตรวจภายใน (ไม่มีคีย์ = เซิร์ฟเวอร์คงค่าในชีต · ส่งจากแคช = ทับวันที่เครื่องอื่นเพิ่งใส่) แบบเดียวกับ gynPelvicNotePayload_
+  delete payload.pelvicSentDate; delete payload.pelvicResendList;
+  input.__mcInflight = true;
+  mcSetState_(input, 'กำลังบันทึก…', 'saving');
+  return apiCall('noteUpdate', payload).then(function (resp) {
+    input.__mcInflight = false;
+    if (resp && resp.status === 'ok') {
+      var src = (resp.record && typeof resp.record === 'object') ? resp.record : resp;
+      var saved = (src && typeof src.doctorName === 'string') ? src.doctorName : newName;
+      rec.doctorName = saved;
+      // ผู้ตรวจ m1: ระหว่างรอ อาจโหลดรายชื่อใหม่ (แคช/แถวในจอเป็นชุดใหม่) ⇒ ตามแก้แถวในแคชปัจจุบัน + ช่องบนจอปัจจุบันด้วย
+      var curRec = mcFindRec_(recordId); if (curRec) curRec.doctorName = saved;
+      var curInput = document.querySelector('#mcBody [data-mc-doctor="' + String(recordId).replace(/"/g, '') + '"]');
+      var shown = (curInput && curInput !== input && curInput !== document.activeElement) ? curInput : input;
+      if (shown !== input) shown.value = saved; // ช่องใหม่จากการวาดซ้ำ (อาจโชว์ค่าเก่าจากคำตอบที่ค้าง) ⇒ ใส่ค่าที่บันทึกแล้ว
+      else if (input.value.trim() === newName) input.value = saved; // ผู้ใช้ไม่ได้พิมพ์ต่อระหว่างรอ ⇒ ตามค่าจริงในชีต (กัปตันอาจเติมไว้)
+      shown.setAttribute('data-before', saved);
+      mcSetState_(shown, '✓ บันทึกแล้ว', 'ok');
+      (CU_CACHE.records || []).forEach(function (r) { if (r && r.recordId === recordId) r.doctorName = saved; }); // แคชหน้ารายชื่อตรวจสุขภาพตรงกัน
+      MC_CACHE.json = JSON.stringify(MC_CACHE.records);
+    } else {
+      mcSetState_(input, '✗ บันทึกไม่สำเร็จ — ลองใหม่' + ((resp && resp.message) ? ' (' + resp.message + ')' : ''), 'err');
+    }
+    if (input.__mcAgain) { input.__mcAgain = false; mcSaveDoctor_(input); }
+  });
+}
+function mcInit_() {
+  var dateEl = qs('mcDate'), searchEl = qs('mcSearch'), body = qs('mcBody');
+  if (dateEl) {
+    ensureAutoToday_('mcDate');
+    dateEl.addEventListener('change', function () { loadMedCertList_(false); });
+  }
+  if (searchEl) {
+    searchEl.addEventListener('input', function () { mcRender_(); });
+    searchEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+  }
+  if (body) {
+    body.addEventListener('click', function (e) {
+      var t = e.target && e.target.closest ? e.target.closest('[data-mc-edit],[data-mc-retry]') : null;
+      if (!t) return;
+      if (t.hasAttribute('data-mc-retry')) { loadMedCertList_(true); return; }
+      onEditRecordClick(t.getAttribute('data-mc-edit'), 'mc');
+    });
+    body.addEventListener('change', function (e) {
+      var t = e.target;
+      if (t && t.classList && t.classList.contains('mc-doctor')) mcSaveDoctor_(t);
+    });
+    body.addEventListener('keydown', function (e) {
+      var t = e.target;
+      if (e.key === 'Enter' && t && t.classList && t.classList.contains('mc-doctor')) { e.preventDefault(); t.blur(); }
+    });
+  }
+}
+
+/* =========================================================================
    รอบ 119ช — มุมมอง "รายชื่อส่งนรีเวช" (#cuGynWrap) · action gynList (อ่านอย่างเดียว · ต้องมี staffKey)
    อิงวันที่ #cuDate · โหลดสดทุกครั้งที่เปิด/เปลี่ยนวัน (G12 ไม่ใช้แคช) · ตัวนับ GYN_SEQ กันคำตอบเก่าทับ
    ========================================================================= */
@@ -16402,6 +16706,13 @@ function listDatesCheckDayRollover() {
   }
   var pdScr = qs('pendingScreen');
   if (pdScr && pdScr.style.display === 'block' && ensurePendingDateDefault()) updatePendingBulkButton();
+  // รอบ 163: หน้า 📄 รายชื่อใบรับรองแพทย์ — ข้ามวัน ⇒ เลื่อนเป็นวันใหม่ + โหลดใหม่ (กำลังพิมพ์ในหน้านี้ ⇒ รอรอบหน้า)
+  var mcScr = qs('medCertListScreen');
+  if (mcScr && mcScr.style.display === 'block') {
+    var mcAe = document.activeElement;
+    var mcTyping = mcAe && mcScr.contains(mcAe) && /^(INPUT|TEXTAREA|SELECT)$/.test(mcAe.tagName) && mcAe.id !== 'mcDate';
+    if (!mcTyping && ensureAutoToday_('mcDate')) loadMedCertList_(false);
+  }
 }
 
 // รอบ 60 ข้อ 6: วันที่รับบริการที่กรองอยู่ ('' = ทุกวัน) — อ่านสดจากช่อง ไม่มี state แยก
@@ -20450,10 +20761,10 @@ function dqInit() {
 function showScreen(name) {
   // รอบ 28 (2026-09-23) W8: เพิ่มหน้า "ค้างส่งออกผล" (pending -> pendingScreen)
   // รอบ 41 (W1): เพิ่มหน้า "คิวพบแพทย์" (dq -> dqScreen)
-  var outerMap = { log: 'svcFormWrap', today: 'todayScreen', report: 'tabReport', checkupTable: 'checkupTableScreen', spBoard: 'spBoardScreen', pending: 'pendingScreen', dq: 'dqScreen', appt: 'apptScreen' }; // รอบ 87 (D10): appt = หน้ารายชื่อนัดล่วงหน้า
+  var outerMap = { log: 'svcFormWrap', today: 'todayScreen', report: 'tabReport', checkupTable: 'checkupTableScreen', spBoard: 'spBoardScreen', pending: 'pendingScreen', dq: 'dqScreen', appt: 'apptScreen', medCertList: 'medCertListScreen' }; // รอบ 87 (D10): appt = หน้ารายชื่อนัดล่วงหน้า · รอบ 163: medCertList = 📄 รายชื่อใบรับรองแพทย์
   var outerName = outerMap[name] || 'svcFormWrap';
 
-  ['svcFormWrap', 'todayScreen', 'tabReport', 'checkupTableScreen', 'spBoardScreen', 'apptScreen', 'pendingScreen', 'dqScreen'].forEach(function (id) {
+  ['svcFormWrap', 'todayScreen', 'tabReport', 'checkupTableScreen', 'medCertListScreen', 'spBoardScreen', 'apptScreen', 'pendingScreen', 'dqScreen'].forEach(function (id) {
     var el = qs(id);
     if (el) el.style.display = (id === outerName) ? 'block' : 'none';
   });
@@ -20472,6 +20783,7 @@ function showScreen(name) {
   if (name === 'report' && typeof resetReportDayGroup_ === 'function') resetReportDayGroup_(); // รอบ 120 (R3): เปิดหน้ารายงานเริ่มที่ "ทั้งหมด" เสมอ
   if (name === 'checkupTable') { ensureCuDateDefault(); loadCheckupTable('list'); } // รอบ 8 (B7)
   if (name === 'pending') { ensurePendingDateDefault(); loadPending(); } // รอบ 28 (W8)
+  if (name === 'medCertList' && typeof mcOnShow_ === 'function') mcOnShow_(); // รอบ 163
   if (name === 'appt' && typeof apptOnShow_ === 'function') apptOnShow_(); // รอบ 87 (D10) · รอบ 88: + เลือกวัน + โหลดรายชื่อของวันที่เลือก
   if (name === 'spBoard') { // รอบ 9 (ก้อน A)
     var spL1 = qs('spBoardLayer1'), spL2 = qs('spBoardLayer2');
@@ -21387,6 +21699,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // (โหลดเองถ้ายังไม่มีข้อมูลของวันนี้ / สลับเฉย ๆ ถ้ามีแล้ว) — ส่วน "ดูรายชื่อ" เป็นปุ่ม "โหลด/รีเฟรช" ยิงใหม่เสมอ ไม่ใช้แคช
   qs('btnCuLoad').addEventListener('click', function () { loadCheckupTable('list'); }); // รอบ 8 (B7)
   qs('btnCuViewGyn').addEventListener('click', openGynView_); // รอบ 119ช (G1)
+  if (typeof mcInit_ === 'function') mcInit_(); // รอบ 163: ผูกหน้า 📄 รายชื่อใบรับรองแพทย์
   if (typeof gynDueInit_ === 'function') gynDueInit_(); // รอบ 158: ฟัง HN/ชื่อ + ปุ่มของแถบนัดตรวจภายใน
   // รอบ 119ช: เปลี่ยนวันระหว่างอยู่มุมมองรายชื่อส่งนรีเวช ⇒ โหลดใหม่ (มุมมองอื่นยังต้องกด "ดูรายชื่อ" เหมือนเดิม)
   qs('cuDate').addEventListener('change', function () { if (CU_VIEW === 'gyn') loadGynList(); if (typeof qcaOnContextChange_ === 'function') qcaOnContextChange_(); }); // รอบ 142: จุดจำหน่าย ⇒ แถบเตือนแสดงเฉพาะตอนดูวันนี้
