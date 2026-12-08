@@ -79,14 +79,17 @@
   .btn.danger { background: var(--danger); }
   .btn.accent { background: var(--accent); }
   .btn.small { padding: 6px 10px; min-height: 32px; font-size: 14px; font-weight: 500; }
-  /* รอบ 163 (D8): แถบปุ่มบนสุด — 📅 เล็กกว่าปุ่มอื่น · 📣 ท้ายแถบใหญ่/ตัวหนา (ไม่ใช้ .small) */
-  .btn.small.nav-link-mini { padding: 3px 8px; min-height: 26px; font-size: 12px; font-weight: 400; }
-  .btn.nav-link-big { font-weight: 700; }
-  /* จอแคบ (มือถือ): ย่อปุ่มแถบบนสุดให้ยังอยู่ 3 แถว — ปุ่ม 📄 ที่เพิ่มทำให้แถบสูงขึ้นจนแผงคิวบันทึกทับช่องคิว (test_round34_web 11a.390.4) */
+  /* รอบ 165 (N8): แถบปุ่มบนสุด 2 กลุ่ม กล่องขนาดเท่ากันหมด (แทนรอบ 163 D8 ส่วน 📅 เล็ก · 📣 ใหญ่) — ตาราง 5 คอลัมน์ · กลุ่ม 2 เริ่มคอลัมน์แรก · จอแคบลดคอลัมน์ */
+  .nav-group { margin-top: 6px; width: 100%; }
+  .nav-group-title { color: rgba(255,255,255,.75); font-size: 12px; line-height: 1.3; text-align: left; margin: 0 0 3px 2px; }
+  .nav-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .nav-grid .btn.nav-link { width: 100%; min-width: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; overflow-wrap: anywhere; line-height: 1.25; }
+  @media (max-width: 700px) { .nav-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* จอแคบ (มือถือ): ย่อปุ่มแถบบนสุดไม่ให้แผงคิวบันทึกทับช่องคิว (test_round34_web 11a.390.4) */
   @media (max-width: 600px) {
     .btn.nav-link { padding: 4px 6px; min-height: 30px; font-size: 12.5px; }
-    .btn.nav-link.nav-link-mini { padding: 3px 7px; min-height: 26px; font-size: 12px; }
   }
+  @media (max-width: 420px) { .nav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   /* รอบ 163: หน้า 📄 รายชื่อใบรับรองแพทย์ */
   #medCertListScreen .mc-badge { display: inline-block; background: #fdeaea; color: #b3261e; border: 1px solid #e6a3a0; border-radius: 10px; padding: 1px 8px; font-size: 13px; font-weight: 700; margin-right: 6px; }
   #medCertListScreen .mc-doctor { width: 100%; min-width: 140px; font-size: 16px; }
@@ -1145,6 +1148,8 @@
   }
   .log-panel-title { flex: 1 1 auto; }
   .log-panel-summary { font-size: 13px; font-weight: 600; color: var(--text-muted); white-space: nowrap; }
+  /* รอบ 165: ชื่อ 'ตรวจสายตา (Visual Acuity)' ยาวขึ้น ⇒ สรุปหัวแผง Lab ยอมขึ้นบรรทัดใหม่ (ไม่ดันแผงเกินขอบจอ 390px) */
+  #panelMedcertLab .log-panel-summary { white-space: normal; min-width: 0; text-align: right; overflow-wrap: anywhere; }
   .log-panel-arrow { font-size: 13px; color: var(--text-muted); }
   .log-panel-body { padding: 0 16px 16px; }
   /* ⚠ ใช้ attribute data-collapsed ไม่ใช่ [hidden] — [hidden] ชนะ media query เสมอ (ดูกฎ [hidden] ด้านบน) */
@@ -1866,17 +1871,25 @@
     </div>
     <!-- รอบ 9 (ก้อน B) — แถบลิงก์บนสุด แทนที่เมนูการ์ดที่ถูกยกเลิก (SPEC_รอบ9.md หัวข้อ 4.1/4.2) -->
     <div class="wrap no-print" style="padding-top:0;">
-      <div class="row" style="gap:6px;flex-wrap:wrap;">
-        <button type="button" class="btn secondary small nav-link" data-target="today">📋 ยอดบริการ</button>
-        <button type="button" class="btn secondary small nav-link" data-target="checkupTable">🩺 รายชื่อตรวจสุขภาพ</button>
-        <!-- รอบ 163 (D1/D8): 📄 ต่อจาก 🩺 รายชื่อตรวจสุขภาพ · 📅 เล็กลง ย้ายมาแทนที่ 📣 · 📣 ย้ายไปท้ายแถบ ใหญ่/ตัวหนา (ทุกปุ่มกดได้ทุกจุด — ผูกด้วย .nav-link[data-target] ตัวเดียวกัน) -->
-        <button type="button" class="btn secondary small nav-link" data-target="medCertList" id="mcNavBtn">📄 รายชื่อใบรับรองแพทย์</button>
-        <button type="button" class="btn secondary small nav-link" data-target="pending">📮 ติดตามผล</button>
-        <button type="button" class="btn secondary small nav-link" data-target="report">📊 สถิติ</button>
-        <!-- รอบ 88 (E1): เห็นเฉพาะจุดคีย์ order กับจุดทำนัดหมาย — syncApptNavBtn_() สลับ hidden ตามจุด (เรียกจาก applyPointLayout) -->
-        <button type="button" class="btn secondary small nav-link nav-link-mini" data-target="appt" id="apptNavBtn" hidden>📅 ลงรายชื่อตามนัด</button>
-        <button type="button" class="btn secondary small nav-link" data-target="dq" id="dqNavBtn">🩺 คิวพบแพทย์</button>
-        <button type="button" class="btn secondary nav-link nav-link-big" data-target="spBoard" id="spNavBtn">📣 ส่งตรวจพิเศษ</button>
+      <!-- รอบ 165 (N8): 2 กลุ่ม กล่องเท่ากันหมด · ทุกปุ่มยังเป็น .nav-link[data-target] เดิม (ผูก click ตัวเดียวกัน) -->
+      <div class="nav-group">
+        <div class="nav-group-title">งานประจำวัน</div>
+        <div class="nav-grid">
+          <button type="button" class="btn secondary small nav-link" data-target="today">📋 ยอดบริการ</button>
+          <button type="button" class="btn secondary small nav-link" data-target="checkupTable">🩺 รายชื่อตรวจสุขภาพ</button>
+          <button type="button" class="btn secondary small nav-link" data-target="medCertList" id="mcNavBtn">📄 รายชื่อใบรับรองแพทย์</button>
+          <button type="button" class="btn secondary small nav-link" data-target="spBoard" id="spNavBtn">📣 ส่งตรวจพิเศษ</button>
+          <button type="button" class="btn secondary small nav-link" data-target="dq" id="dqNavBtn">🩺 คิวพบแพทย์</button>
+        </div>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-title">ติดตามและรายงาน</div>
+        <div class="nav-grid">
+          <button type="button" class="btn secondary small nav-link" data-target="pending">📮 ติดตามผล</button>
+          <button type="button" class="btn secondary small nav-link" data-target="report">📊 สถิติ</button>
+          <!-- รอบ 88 (E1): เห็นเฉพาะจุดคีย์ order กับจุดทำนัดหมาย — syncApptNavBtn_() สลับ hidden ตามจุด (เรียกจาก applyPointLayout) -->
+          <button type="button" class="btn secondary small nav-link" data-target="appt" id="apptNavBtn" hidden>📅 ลงรายชื่อตามนัด</button>
+        </div>
       </div>
     </div>
   </header>
@@ -2902,9 +2915,9 @@ var SPECIAL_SENDS = [
   { id: 'inbody', name: 'InBody (วิเคราะห์องค์ประกอบร่างกาย)', group: 'checkup', prepLabel: null },
   { id: 'bmd', name: 'BMD (ตรวจมวลกระดูก)', group: 'checkup', prepLabel: 'ส่ง line แล้ว' },
   { id: 'mmg', name: 'MMG (แมมโมแกรม)', group: 'checkup', prepLabel: 'ส่ง line แล้ว' },
-  { id: 'vision3d', name: 'ห้องตรวจตา', group: 'medcert', prepLabel: 'คีย์ consult แล้ว' }, // รอบ 6 (0.2.2): เปลี่ยนป้ายจาก 'ตรวจสายตาสามมิติ' — id/ลำดับ/group/prepLabel คงเดิม
-  { id: 'ent', name: 'ตรวจหูคอจมูก', group: 'medcert', prepLabel: 'คีย์ consult แล้ว' },
-  { id: 'ent_hearing', name: 'Audiogram', group: 'medcert', prepLabel: 'คีย์ consult แล้ว' },
+  { id: 'vision3d', name: 'พบจักษุแพทย์ (Consult eye D01)', group: 'medcert', prepLabel: 'คีย์ consult แล้ว' }, // รอบ 6 (0.2.2): เปลี่ยนป้ายจาก 'ตรวจสายตาสามมิติ' — id/ลำดับ/group/prepLabel คงเดิม
+  { id: 'ent', name: 'หูคอจมูก (Consult ENT D02)', group: 'medcert', prepLabel: 'คีย์ consult แล้ว' },
+  { id: 'ent_hearing', name: 'การได้ยิน', group: 'medcert', prepLabel: 'คีย์ consult แล้ว' },
   // รอบ 26 (2026-09-22, เจ้าของสั่ง): CT Low dose — "นับยอดอย่างเดียว" เหมือน inbody ต่อท้ายสุดเท่านั้น
   // ห้ามแก้/ลบ/เรียงใหม่ของเดิม 6 ตัวข้างบน — ต้องตรงกับ สถิติบริการ.js เป๊ะ (test_special_sends.js เทียบ)
   { id: 'ct_lowdose', name: 'CT Low dose', group: 'checkup', prepLabel: null },
@@ -2914,7 +2927,7 @@ var SPECIAL_SENDS = [
   // รอบ 60 ข้อ 5.3: EKG / ตรวจสายตา / ตาบอดสี — "นับยอดอย่างเดียว" เหมือน inbody (prepLabel: null ⇒ ไม่มีรายชื่อบนกระดาน
   // spBoard ไม่เข้าด่านเพศ) ต่อท้ายสุดเท่านั้น ห้ามแก้/เรียงใหม่ของเดิม 8 ตัว · ต้องตรงกับ สถิติบริการ.js เป๊ะ
   { id: 'ekg', name: 'EKG (คลื่นไฟฟ้าหัวใจ)', group: 'medcert', prepLabel: null },
-  { id: 'eye_test', name: 'ตรวจสายตา', group: 'medcert', prepLabel: null },
+  { id: 'eye_test', name: 'ตรวจสายตา (Visual Acuity)', group: 'medcert', prepLabel: null },
   { id: 'color_blind', name: 'ตาบอดสี', group: 'medcert', prepLabel: null },
   // รอบ 111 (2026-11-01): U/S ช่องท้อง — นับยอดอย่างเดียวเหมือน EKG (ต่อท้ายสุด ห้ามเรียงใหม่ของเดิม 11 ตัว) · ต้องตรงกับ สถิติบริการ.js เป๊ะ
   { id: 'us_abdomen', name: 'U/S ช่องท้อง', group: 'medcert', prepLabel: null },
@@ -2971,7 +2984,7 @@ var BOTH_BREAST_MSG = 'เลือกได้อย่างเดียว: M
 // รอบ 36 (W1, เจ้าของสั่ง): ตัวใหญ่ทุกจุด "CA BREAST" (เดิมรอบ 35 ใส่ 'CA breast' ตัวเล็ก) — จุดเดียวที่ต้องแก้
 // เพราะทุกจุดที่แสดงผล (การ์ดเมนู/ปุ่มสลับ/หัวแท็บ/หัวโหมดแคป/confirm ลบ) อ่านผ่าน spBoardTabDisplayName_() ที่นี่
 // รอบ 160 (เจ้าของสั่ง 2026-12-03): เปลี่ยนชื่อแสดงจาก "CA BREAST" เป็น "MMG & U/S BREAST" (ตัวสะกดตามที่เจ้าของพิมพ์) — id 'mmg' ไม่เปลี่ยน
-var SP_BOARD_TAB_NAME = { mmg: 'MMG & U/S BREAST' };
+var SP_BOARD_TAB_NAME = { mmg: 'MMG & U/S BREAST', vision3d: 'EYE (D01)', ent: 'หูคอจมูก (D02)', ent_hearing: 'การได้ยิน (Tel.66752)' }; // รอบ 165 (เจ้าของ 2026-12-04): ชื่อแท็บกระดาน EYE (D01) · หูคอจมูก (D02) · การได้ยิน (Tel.66752) — ช่องติ๊กในฟอร์มใช้ชื่อเต็มใน SPECIAL_SENDS
 function spBoardTabDisplayName_(id) {
   var item = SPECIAL_SEND_BY_ID[id];
   return SP_BOARD_TAB_NAME[id] || (item ? item.name : '');
@@ -4528,7 +4541,7 @@ function buildSpecialRow(item) {
 // รอบ 70 (เจ้าของสั่ง 2026-10-07): EKG / ตรวจสายตา / ตาบอดสี ย้ายไปแผง "ใบรับรองแพทย์มี Lab" (#medLabSpecialList) — ข้อมูลยังเป็น specialReg id เดิม
 // ต้องตรงกับ MEDLAB_SPECIAL_IDS_ ใน สถิติบริการ.js · เหลือ inbody/ct_lowdose ในรายการ "นับยอดอย่างเดียว" ของแผงส่งตรวจพิเศษ
 var MEDLAB_SPECIAL_IDS = ['ekg', 'eye_test', 'color_blind', 'us_abdomen']; // รอบ 111: + us_abdomen
-var MEDLAB_SPECIAL_SHORT = { ekg: 'EKG', eye_test: 'ตรวจสายตา', color_blind: 'ตาบอดสี', us_abdomen: 'U/S ช่องท้อง' }; // ป้ายสั้นบนหัวแผง Lab
+var MEDLAB_SPECIAL_SHORT = { ekg: 'EKG', eye_test: 'ตรวจสายตา (Visual Acuity)', color_blind: 'ตาบอดสี', us_abdomen: 'U/S ช่องท้อง' }; // ป้ายสั้นบนหัวแผง Lab
 var SP_COUNT_ONLY_ITEMS = SPECIAL_SENDS.filter(function (s) { return s.prepLabel == null && MEDLAB_SPECIAL_IDS.indexOf(s.id) === -1; }).filter(function (s) { return s.id !== 'abroad'; }); // รอบ 120: abroad มีแผงของตัวเอง
 
 function buildSpecialSendsUI() {
@@ -4632,7 +4645,7 @@ function applySundayClosedSends_() {
     if (row) row.hidden = hide;
     if (mrow) mrow.hidden = hide;
   });
-  if (unticked) showToast('วันอาทิตย์ไม่มีส่งตรวจ BMD / MMG / U/S Breast / ENT / ห้องตรวจตา — ระบบยกเลิกช่องนี้ให้แล้ว');
+  if (unticked) showToast('วันอาทิตย์ไม่มีส่งตรวจ BMD / MMG / U/S Breast / ENT / พบจักษุแพทย์ (Consult eye D01) — ระบบยกเลิกช่องนี้ให้แล้ว');
 }
 
 // รอบ 8 (B1) — อ่าน "ลงชื่อไว้" จาก DOM ทั้ง 6 รายการ (5 แบบไดนามิกในแผงส่งตรวจพิเศษ + inbody แบบ static ในแผงตรวจสุขภาพ)
@@ -8206,6 +8219,7 @@ function sendQueuedSave_(qid) {
       if (!isEdit && (payload.preId || resp.pre) && typeof reloadPreAfterAction_ === 'function') reloadPreAfterAction_();
       if (isEdit) refreshPendingAfterEdit_(); // รอบ 75: แก้ไขสำเร็จ (เช่น เปลี่ยนช่องทางรับผล) ⇒ ถ้าอยู่หน้า "ติดตามผล" โหลด pending ใหม่
       if (isEdit && typeof mcRefreshAfterEdit_ === 'function') mcRefreshAfterEdit_(); // รอบ 163: ถ้าอยู่หน้า 📄 รายชื่อใบรับรองแพทย์ ⇒ โหลดใหม่ (ชื่อที่เติมแล้วป้ายแดงหาย)
+      if (isEdit && typeof spRefreshAfterEdit_ === 'function') spRefreshAfterEdit_(); // รอบ 165 (N7): ถ้าอยู่หน้ากระดาน 📣 ส่งตรวจพิเศษ ⇒ โหลดกระดานใหม่
     } else if (resp && resp.networkError && queued && !isEdit && payload.clientReqId) {
       // รอบ 38 W3: log + เน็ตหลุด ⇒ สถานะ 'checking' แล้วถาม logStatus เองสูงสุด 3 ครั้ง (ไม่ loadToday() ตอนนี้ — เน็ตหลุดอยู่
       // loadToday() ทำตอนรู้ผลใน checkLogStatusThenSettle_)
@@ -8643,13 +8657,13 @@ function renderSupOpdSummary(records, dateStr) {
     ['รวมยอดผู้รับบริการ', r.totalPeople, 'ราย', 1], ['มีหัตถการ', r.withProc, 'ราย', 1], ['ไม่มีหัตถการ', r.noProc, 'ราย', 1], ['ยอดรวมหัตถการ', r.total, 'ราย', 1], null,
     ['ตรวจสุขภาพ', r.cntCheckup, 'ราย'], ['ตรวจร่างกายไปต่างประเทศ', r.abroad, 'ราย'], ['ใบรับรองแพทย์รวม', r.medCertAll, 'ราย'],
     ['วัคซีน', r.vaccineShots, 'เข็ม'], ['BMD', r.bmd, 'ราย'], ['MMG + U/S Breast', r.mmgUs, 'ราย'], ['U/S ช่องท้อง', r.usAbdomen, 'ราย'], ['EKG', r.ekg, 'ราย'], ['Inbody', r.inbody, 'ราย'],
-    ['ตรวจสายตา / ตาบอดสี', r.eyeTest, 'ราย'], ['PPD test', r.ppd, 'ราย']
+    ['ตรวจสายตา (Visual Acuity) / ตาบอดสี', r.eyeTest, 'ราย'], ['PPD test', r.ppd, 'ราย']
   ];
   if (r.isSunday) rows.push(['PAP วันอาทิตย์', r.pap, 'ราย']);
-  rows.push(['ENT', r.ent, 'ราย'], ['Audiogram', r.entAudio, 'ราย'], ['ห้องตรวจตา', r.vision, 'ราย']);
+  rows.push(['ENT', r.ent, 'ราย'], ['Audiogram', r.entAudio, 'ราย'], ['พบจักษุแพทย์ (Consult eye D01)', r.vision, 'ราย']);
   // รอบ 115 R4: วันอาทิตย์ไม่มีส่งตรวจ BMD / MMG+U/S Breast / ENT / Audiogram / ห้องตรวจตา ⇒ ซ่อนแถวเมื่อจำนวน 0 (ไม่ใช่ 0 ⇒ ยังแสดง · ยอดรวมไม่เปลี่ยน)
   if (r.isSunday) {
-    var sundayHide = ['BMD', 'MMG + U/S Breast', 'ENT', 'Audiogram', 'ห้องตรวจตา'];
+    var sundayHide = ['BMD', 'MMG + U/S Breast', 'ENT', 'Audiogram', 'พบจักษุแพทย์ (Consult eye D01)'];
     rows = rows.filter(function (x) { return !(x && sundayHide.indexOf(x[0]) !== -1 && !x[1]); });
   }
   body.innerHTML = '<div class="sum-grid sup-opd-grid">' + rows.map(function (x) {
@@ -8887,6 +8901,17 @@ function onEditRecordClick(recordId, src) {
       if (mcList[mi].recordId === recordId) { rec = mcList[mi]; break; }
     }
   }
+  // รอบ 165 (N7): กด ✏ แก้ไข จากการ์ดคนในกระดาน 📣 ส่งตรวจพิเศษ ⇒ ใช้แถวจาก SP_BOARD_RECORDS ก่อน (ชุดเดียวกับที่การ์ดโชว์)
+  if (src === 'sp') {
+    var spList = (typeof SP_BOARD_RECORDS !== 'undefined' && SP_BOARD_RECORDS) || [];
+    for (var si = 0; si < spList.length; si++) {
+      if (spList[si].recordId === recordId) { rec = spList[si]; break; }
+    }
+    // รอบ 165 (รีวิว M1): กระดานไม่รีเฟรชเอง ⇒ แถวในแคชอาจเก่ากว่าสถานะที่เครื่องอื่นเพิ่งติ๊ก · หน้าต่างแก้ไขส่ง prep/sent/back
+    // กลับทั้งชุด (handleEdit_ เขียนทับ) ⇒ ต้องดึงแถวล่าสุดของวันบนกระดานก่อนเปิด · โหลดไม่สำเร็จ/ไม่พบ = ไม่เปิด (กันเขียนทับ)
+    if (rec && rec._spSaving) { showToast('รอบันทึกสถานะของรายการนี้ให้เสร็จก่อน'); return; } // m2
+    if (rec) { openEditFromSpFresh_(recordId); return; }
+  }
   for (var i = 0; !rec && i < LAST_TODAY_RECORDS.length; i++) {
     if (LAST_TODAY_RECORDS[i].recordId === recordId) { rec = LAST_TODAY_RECORDS[i]; break; }
   }
@@ -8918,6 +8943,31 @@ function onEditRecordClick(recordId, src) {
   // รอบ 31B ข้อ 5: ปุ่ม "แก้ไข" ของทั้งหน้ารายการวันนี้และมุมมองรายการ ⇒ เปิดหน้าต่างลอย ไม่เปลี่ยน screen อีกต่อไป
   // (เดิมเรียก enterEditMode(rec) แล้วเปลี่ยนไปหน้าบันทึกต่อจากตรงนี้ — ทั้ง 2 อย่างย้ายเข้า openEditModalForRecord() แทน)
   openEditModalForRecord(rec);
+}
+
+// รอบ 165 (รีวิว M1): ✏ จากกระดาน 📣 ⇒ ยิง today ของวันบนกระดาน (allPoints) แล้วเปิดหน้าต่างแก้ไขด้วยแถวล่าสุด
+var SP_EDIT_FETCHING = false;
+function openEditFromSpFresh_(recordId) {
+  if (SP_EDIT_FETCHING) { showToast('กำลังโหลดรายการอื่นอยู่ — รอสักครู่'); return; } // กดซ้ำระหว่างรอ (รีวิว m1)
+  SP_EDIT_FETCHING = true;
+  // รีวิว M1 (2026-12-08): ติ๊กสถานะการ์ดเดียวกันระหว่างรอ today ⇒ แถวที่ได้อาจเก่ากว่าติ๊กนั้น ⇒ ไม่เปิด (กันบันทึกแก้ไขลบติ๊ก)
+  var seqAtClick = SP_SAVE_SEQ[recordId] || 0;
+  var dateEl = qs('spBoardDate');
+  var dateStr = (dateEl && dateEl.value) || todayStr();
+  showToast('กำลังโหลดข้อมูลล่าสุด…');
+  apiCall('today', { staffKey: STATE.staffKey, point: STATE.point, date: dateStr, allPoints: true }, { timeoutMs: readTimeoutMs_() }).then(function (resp) {
+    SP_EDIT_FETCHING = false;
+    if ((SP_SAVE_SEQ[recordId] || 0) !== seqAtClick) { showToast('สถานะเพิ่งเปลี่ยน — กด ✏ ใหม่อีกครั้ง'); return; }
+    if (!isListResp_(resp)) { showToast('โหลดข้อมูลล่าสุดไม่สำเร็จ — ลองกด ✏ ใหม่'); return; }
+    var fresh = null;
+    for (var i = 0; i < resp.records.length; i++) {
+      if (resp.records[i].recordId === recordId) { fresh = resp.records[i]; break; }
+    }
+    if (!fresh) { showToast('ไม่พบรายการนี้แล้ว (อาจถูกลบ) — กระดานจะโหลดใหม่'); loadSpBoard(); return; }
+    if (EDIT_MODAL.open) return; // ระหว่างรอ ผู้ใช้เปิดหน้าต่างแก้ไขอื่นไปแล้ว
+    if (saveQueueEditPendingFor_(recordId)) { showToast('รายการนี้กำลังบันทึกการแก้ไขอยู่'); return; }
+    openEditModalForRecord(fresh);
+  });
 }
 
 // รอบ 72 (เจ้าของสั่ง 2026-10-07): คำตอบเสีย (ไม่ใช่ status ok + records เป็นอาร์เรย์ — เช่น "API is running" / หน้า HTML error / timeout)
@@ -11787,6 +11837,15 @@ function appendSpPeopleCards_(container, rows, tabId) {
     }
 
     // รอบ 9.2 — ปุ่มลบ/ยกเลิกรายคน อยู่ท้ายแถวเดียวกับปุ่มสถานะ (รอบ 98: ถอดโหมดแคปแล้ว ไม่มีการซ่อนแถวนี้อีก)
+    // รอบ 165 (N7): ✏ แก้ไข ก่อน 🗑 ลบ ทุกแท็บ (รวม mmg) — เปิดหน้าต่างแก้ไขเดียวกับ 📋 ยอดบริการ
+    var editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'btn small secondary';
+    editBtn.setAttribute('data-sp-edit', rec.recordId);
+    editBtn.textContent = '✏ แก้ไข';
+    editBtn.addEventListener('click', function () { onEditRecordClick(rec.recordId, 'sp'); });
+    btnRow.appendChild(editBtn);
+
     var delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'btn small secondary';
@@ -15560,6 +15619,11 @@ function loadMedCertList_(isRetry) {
 function mcOnShow_() {
   ensureAutoToday_('mcDate');
   loadMedCertList_(false);
+}
+// รอบ 165 (N7): แก้ไขสำเร็จ ⇒ ถ้าเปิดกระดาน 📣 อยู่ โหลดกระดานใหม่
+function spRefreshAfterEdit_() {
+  var scr = qs('spBoardScreen');
+  if (scr && scr.style.display === 'block' && typeof loadSpBoard === 'function') loadSpBoard();
 }
 function mcRefreshAfterEdit_() {
   var scr = qs('medCertListScreen');
