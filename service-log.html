@@ -82,7 +82,7 @@
   /* รอบ 165 (N8): แถบปุ่มบนสุด 2 กลุ่ม กล่องขนาดเท่ากันหมด (แทนรอบ 163 D8 ส่วน 📅 เล็ก · 📣 ใหญ่) — ตาราง 5 คอลัมน์ · กลุ่ม 2 เริ่มคอลัมน์แรก · จอแคบลดคอลัมน์ */
   .nav-group { margin-top: 6px; width: 100%; }
   .nav-group-title { color: rgba(255,255,255,.75); font-size: 12px; line-height: 1.3; text-align: left; margin: 0 0 3px 2px; }
-  .nav-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .nav-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; } /* รอบ 173: 6 ช่อง (เดิม 5) */
   .nav-grid .btn.nav-link { width: 100%; min-width: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; overflow-wrap: anywhere; line-height: 1.25; }
   @media (max-width: 700px) { .nav-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   /* จอแคบ (มือถือ): ย่อปุ่มแถบบนสุดไม่ให้แผงคิวบันทึกทับช่องคิว (test_round34_web 11a.390.4) */
@@ -619,6 +619,20 @@
   .cu-note .cu-note-opdcard input { width: 24px; height: 24px; margin: 0; flex: 0 0 auto; }
   .cu-opdcard-badge { display: inline-block; background: #FFE0B2; color: #5D2E00; border: 1px solid #E65100; border-radius: 999px; padding: 1px 10px; font-size: 13px; font-weight: 700; line-height: 1.5; white-space: nowrap; vertical-align: middle; }
   /* ป้ายในตาราง: ข้อความมาจาก ::after (ไม่อยู่ใน textContent ของเซลล์ชื่อ ⇒ cuFitNamesForPrint วัดความกว้างชื่อเท่าเดิม) */
+  /* รอบ 171: แถบเตือนข้อมูลไม่ครบ (no-print) · เหลือง = วันนี้ · แดง = วันที่ผ่านมา · ป้ายแดงต่อแถว (ข้อความจาก ::after กัน textContent เพี้ยน) */
+  .cu-warn-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; margin: 8px 0; border-radius: 10px; border: 1px solid #E0B000; background: #FFF4C2; color: #5C4600; }
+  .cu-warn-bar.cu-warn-past { border-color: #C62828; background: #FDE0E0; color: #7A1010; }
+  .cu-warn-bar[hidden] { display: none; }
+  .cu-warn-title { font-weight: 700; }
+  .cu-warn-chip, .cu-warn-clear { min-height: 44px; padding: 4px 12px; font-size: 15px; border-radius: 22px; border: 1px solid currentColor; background: #fff; color: inherit; cursor: pointer; }
+  .cu-warn-chip.active { background: #5C4600; color: #fff; }
+  .cu-warn-bar.cu-warn-past .cu-warn-chip.active { background: #7A1010; }
+  .cu-warn-badge { display: inline-block; background: #FDE0E0; color: #8E0000; border: 1px solid #C62828; border-radius: 999px; margin-left: 6px; padding: 0 8px; font-size: 12px; font-weight: 700; line-height: 1.5; vertical-align: middle; }
+  .cu-warn-badge::after { content: attr(data-badge-text); }
+  .cu-person-head .cu-warn-badge { flex: 0 0 100%; margin: 0; padding: 0; border: 0; background: transparent; border-radius: 0; } /* บรรทัดของตัวเองเสมอ — กันหัวกล่องตัดบรรทัดเปลี่ยนตอนกล่อง active (กรอบหนาขึ้น) จน mouseup ไม่ตรง checkbox */
+  .cu-foot-q { grid-column: 1 / -1; text-align: left; }
+  .gyn-consult-n { color: #D00000; font-weight: 700; margin-left: 10px; } /* รอบ 173 (G5): เฉพาะส่วนนี้แดง · ติดใบพิมพ์/รูป */
+  .gyn-medlab-badge { font-weight: 700; color: #8E0000; white-space: nowrap; } /* รอบ 173 (G4) */
   .cu-opdcard-badge-tbl { margin-left: 6px; font-size: 12px; padding: 0 8px; }
   .cu-opdcard-badge-tbl::after { content: attr(data-badge-text); }
   .cu-note .cu-nodoctor-need { color: var(--danger, #c0392b); font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
@@ -823,6 +837,16 @@
   .pending-chip.is-zero { opacity: .5; }
   .pending-chips-label { align-self: center; font-size: 14px; font-weight: 700; color: var(--text-muted); margin-right: 2px; } /* รอบ 127: ป้าย "เดือน" นำแถวปุ่มเดือน */
   #pendingTableWrap table.report-table th.pending-name, #pendingTableWrap table.report-table td.pending-name { text-align: left; }
+  /* รอบ 169/164: ช่องทางแก้ได้ในตาราง + ปุ่มโทรแจ้ง/ไม่มารับ (แตะ >= 44px) */
+  .pending-method-sel { min-height: 44px; font-size: 16px; max-width: 100%; width: 100%; box-sizing: border-box; }
+  #pendingTableWrap { min-width: 0; max-width: 100%; }
+  #pendingTableWrap .scroll-x { position: relative; } /* ช่องวันที่ภาษาไทย (thd-native เป็น absolute) ต้องถูกกรอบเลื่อนตัดไว้ ไม่งั้นหน้าล้นแนวนอน */
+  #pendingTableWrap .report-table td { overflow-wrap: anywhere; }
+  #pendingTableWrap .pending-call-list { max-width: 220px; }
+  .pending-pickupdate-row { margin-top: 4px; }
+  .btn.pending-follow-btn, .pending-follow-btn { min-height: 44px; min-width: 44px; font-size: 15px; }
+  .pending-call-list { margin: 4px 0; font-size: 14px; }
+  .pending-call-del { min-height: 44px; min-width: 44px; background: none; border: 0; color: #b42318; cursor: pointer; font-size: 16px; }
   .pending-name-link { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: var(--primary); text-decoration: underline; text-align: left; cursor: pointer; }
   .pending-bulk-bar {
     position: sticky; bottom: 0; z-index: 600; background: var(--surface); border-top: 2px solid var(--border);
@@ -1877,6 +1901,8 @@
         <div class="nav-grid">
           <button type="button" class="btn secondary small nav-link" data-target="today">📋 ยอดบริการ</button>
           <button type="button" class="btn secondary small nav-link" data-target="checkupTable">🩺 รายชื่อตรวจสุขภาพ</button>
+          <!-- รอบ 173: ทางเข้าเดียวของรายชื่อตรวจนรีเวช (เดิมเป็นปุ่ม #btnCuViewGyn ในหน้ารายชื่อตรวจสุขภาพ — ลบแล้ว) · data-target="gyn" ไม่ใช่ชื่อหน้า ⇒ ผูก click แยก (openGynFromNav_) -->
+          <button type="button" class="btn secondary small nav-link" data-target="gyn" id="gynNavBtn">🌸 รายชื่อตรวจนรีเวช</button>
           <button type="button" class="btn secondary small nav-link" data-target="medCertList" id="mcNavBtn">📄 รายชื่อใบรับรองแพทย์</button>
           <button type="button" class="btn secondary small nav-link" data-target="spBoard" id="spNavBtn">📣 ส่งตรวจพิเศษ</button>
           <button type="button" class="btn secondary small nav-link" data-target="dq" id="dqNavBtn">🩺 คิวพบแพทย์</button>
@@ -2021,8 +2047,8 @@
           <!-- รอบ 92: แถบปุ่มบริการ (เฉพาะจุดคีย์ order · โหมดล่วงหน้าซ่อน) — applyPointLayout() วางแถบนี้ต่อจาก #panelPerson ทุกครั้ง · ● ใส่ด้วย textContent -->
           <div id="svcBar" class="svc-bar no-print" role="group" aria-label="เลือกบริการที่ต้องการกรอก" hidden>
             <button type="button" class="svc-btn" data-svc-key="checkup" aria-pressed="false">ตรวจสุขภาพ</button>
-            <button type="button" class="svc-btn" data-svc-key="medGen" aria-pressed="false">ใบรับรองทั่วไป</button>
-            <button type="button" class="svc-btn" data-svc-key="medLab" aria-pressed="false">ใบรับรองมี Lab</button>
+            <button type="button" class="svc-btn" data-svc-key="medGen" aria-pressed="false">ใบรับรองแพทย์ทั่วไป</button>
+            <button type="button" class="svc-btn" data-svc-key="medLab" aria-pressed="false">ใบรับรองแพทย์มี Lab</button>
             <button type="button" class="svc-btn" data-svc-key="abroad" aria-pressed="false">ต่างประเทศ</button><!-- รอบ 120 -->
             <button type="button" class="svc-btn" data-svc-key="special" aria-pressed="false">ส่งตรวจพิเศษ</button>
           </div>
@@ -2507,13 +2533,17 @@
           <input type="checkbox" id="cuUnreceivedOnly">
           <span class="item-name">แสดงเฉพาะยังไม่รับผล</span>
         </label>
+        <!-- รอบ 168 (เจ้าของ 2026-12-15): ตัวกรอง "แสดงเฉพาะเคสตรวจภายใน" (pap/thinprep/thinprep_hpv) — AND กับคำค้น/ยังไม่รับผล · ดู cuFilterRows() -->
+        <label class="check-row no-print" id="cuPelvicOnlyRow">
+          <input type="checkbox" id="cuPelvicOnly">
+          <span class="item-name">แสดงเฉพาะเคสตรวจภายใน</span>
+        </label>
         <!-- เจ้าของสั่ง 2026-09-15: ยุบปุ่ม "แบบรายการ (แก้ไขได้)" เข้าไปอยู่ในปุ่ม "ดูรายชื่อ" แล้ว (ไม่มีปุ่มของตัวเองอีก)
              เหลือ 3 ปุ่มมุมมอง ทำงานอิสระจากกัน กดปุ่มไหนก่อนก็โหลดเองได้ (ดู showCuView()) ·
              ปุ่มพิมพ์แยกออกมาอีกแถวและเล็กลงตามภาพที่เจ้าของส่งมา -->
         <div class="row" style="margin-top:10px;">
           <button type="button" class="btn" id="btnCuLoad">ดูรายชื่อ</button>
           <!-- รอบ 119ช (G1): ปุ่ม "📋 แบบตาราง" เดิมไม่มีคนใช้ ⇒ แทนด้วยรายชื่อส่งนรีเวช (ปุ่มพิมพ์ 2 ปุ่มข้างล่างยังวาด #cuTableWrap เองตอนพิมพ์) -->
-          <button type="button" class="btn secondary" id="btnCuViewGyn">รายชื่อตรวจนรีเวช</button>
         </div>
         <div class="row" style="margin-top:6px;">
           <button type="button" class="btn secondary small no-print" id="btnCuPrint">🖨 ใบเซ็นรับผลตรวจ</button>
@@ -2526,6 +2556,8 @@
       <!-- รอบ 28 (2026-09-23) W4 (ข้อ 7): ตัวเลือกชื่อแพทย์ (ชื่อที่แสดงของทุกกลุ่ม หลัง groupDoctorNames())
            ผูกกับทุกช่อง .cu-note-doctor ผ่าน list="doctorNameOptions" — อัปเดตทุกครั้งที่ renderCheckupList() ทำงาน -->
       <datalist id="doctorNameOptions"></datalist>
+      <!-- รอบ 171: แถบเตือนข้อมูลไม่ครบ (วาดโดย renderCuWarnBar_) -->
+      <div id="cuWarnBar" class="cu-warn-bar no-print" hidden></div>
       <div id="cuTableWrap"></div>
       <div id="cuListWrap" hidden></div>
       <!-- รอบ 119ช: มุมมอง "รายชื่อส่งนรีเวช" (อิงวันที่ #cuDate · ดู/พิมพ์อย่างเดียว) — วาดเองทั้งก้อนใน renderGynList_() -->
@@ -2917,7 +2949,7 @@ var SPECIAL_SENDS = [
   { id: 'mmg', name: 'MMG (แมมโมแกรม)', group: 'checkup', prepLabel: 'ส่ง line แล้ว' },
   { id: 'vision3d', name: 'พบจักษุแพทย์ (Consult eye D01)', group: 'medcert', prepLabel: 'คีย์ consult แล้ว' }, // รอบ 6 (0.2.2): เปลี่ยนป้ายจาก 'ตรวจสายตาสามมิติ' — id/ลำดับ/group/prepLabel คงเดิม
   { id: 'ent', name: 'หูคอจมูก (Consult ENT D02)', group: 'medcert', prepLabel: 'คีย์ consult แล้ว' },
-  { id: 'ent_hearing', name: 'การได้ยิน', group: 'medcert', prepLabel: 'คีย์ consult แล้ว' },
+  { id: 'ent_hearing', name: 'การได้ยิน (Consult D202)', group: 'medcert', prepLabel: 'คีย์ consult แล้ว' },
   // รอบ 26 (2026-09-22, เจ้าของสั่ง): CT Low dose — "นับยอดอย่างเดียว" เหมือน inbody ต่อท้ายสุดเท่านั้น
   // ห้ามแก้/ลบ/เรียงใหม่ของเดิม 6 ตัวข้างบน — ต้องตรงกับ สถิติบริการ.js เป๊ะ (test_special_sends.js เทียบ)
   { id: 'ct_lowdose', name: 'CT Low dose', group: 'checkup', prepLabel: null },
@@ -2928,6 +2960,8 @@ var SPECIAL_SENDS = [
   // spBoard ไม่เข้าด่านเพศ) ต่อท้ายสุดเท่านั้น ห้ามแก้/เรียงใหม่ของเดิม 8 ตัว · ต้องตรงกับ สถิติบริการ.js เป๊ะ
   { id: 'ekg', name: 'EKG (คลื่นไฟฟ้าหัวใจ)', group: 'medcert', prepLabel: null },
   { id: 'eye_test', name: 'ตรวจสายตา (Visual Acuity)', group: 'medcert', prepLabel: null },
+  // รอบ 167 (2026-12-15): ตรวจสายตา 3 มิติ — นับยอดอย่างเดียวเหมือน eye_test · ต้องตรงกับอีกฝั่งเป๊ะ
+  { id: 'eye_3d', name: 'ตรวจสายตา 3 มิติ', group: 'medcert', prepLabel: null },
   { id: 'color_blind', name: 'ตาบอดสี', group: 'medcert', prepLabel: null },
   // รอบ 111 (2026-11-01): U/S ช่องท้อง — นับยอดอย่างเดียวเหมือน EKG (ต่อท้ายสุด ห้ามเรียงใหม่ของเดิม 11 ตัว) · ต้องตรงกับ สถิติบริการ.js เป๊ะ
   { id: 'us_abdomen', name: 'U/S ช่องท้อง', group: 'medcert', prepLabel: null },
@@ -2963,6 +2997,7 @@ SPECIAL_ICONS.us_breast = SPECIAL_ICONS.mmg;
 // รอบ 60 ข้อ 5.3: ไอคอน SVG คงที่ของ 3 ตัวใหม่ (viewBox 0 0 48 48 · #1A1E40 / #2C7BC4 / #D5E9FB) — ไม่ได้ขึ้นบนกระดาน (นับยอดอย่างเดียว) แต่ให้ครบชุดตาม id
 SPECIAL_ICONS.ekg = '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="8" width="40" height="32" rx="4" fill="#D5E9FB" stroke="#1A1E40" stroke-width="2"/><path d="M8 26 L16 26 L19 16 L24 34 L28 20 L31 26 L40 26" fill="none" stroke="#2C7BC4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 SPECIAL_ICONS.eye_test = '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M4 24 C11 12 37 12 44 24 C37 36 11 36 4 24 Z" fill="#D5E9FB" stroke="#1A1E40" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="24" r="7" fill="#2C7BC4" stroke="#1A1E40" stroke-width="2"/><circle cx="24" cy="24" r="2.5" fill="#1A1E40"/></svg>';
+SPECIAL_ICONS.eye_3d = '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><path d="M4 22 C11 10 37 10 44 22 C37 34 11 34 4 22 Z" fill="#D5E9FB" stroke="#1A1E40" stroke-width="2" stroke-linejoin="round"/><circle cx="24" cy="22" r="6" fill="#2C7BC4" stroke="#1A1E40" stroke-width="2"/><text x="24" y="45" text-anchor="middle" font-size="11" font-weight="700" fill="#1A1E40">3D</text></svg>'; // รอบ 167: ตรวจสายตา 3 มิติ
 SPECIAL_ICONS.color_blind = '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="18" fill="#D5E9FB" stroke="#1A1E40" stroke-width="2"/><circle cx="17" cy="19" r="4" fill="#2C7BC4"/><circle cx="30" cy="18" r="3" fill="#1A1E40"/><circle cx="20" cy="30" r="3.5" fill="#1A1E40"/><circle cx="31" cy="30" r="4.5" fill="#2C7BC4"/></svg>';
 // รอบ 111: U/S ช่องท้อง — หัวตรวจ (probe) + คลื่น สไตล์เดียวกับ ekg
 SPECIAL_ICONS.us_abdomen = '<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="8" width="40" height="32" rx="4" fill="#D5E9FB" stroke="#1A1E40" stroke-width="2"/><path d="M10 12 L38 12 L24 36 Z" fill="#fff" stroke="#2C7BC4" stroke-width="2.5" stroke-linejoin="round"/><circle cx="24" cy="26" r="3" fill="#2C7BC4"/></svg>';
@@ -2984,7 +3019,7 @@ var BOTH_BREAST_MSG = 'เลือกได้อย่างเดียว: M
 // รอบ 36 (W1, เจ้าของสั่ง): ตัวใหญ่ทุกจุด "CA BREAST" (เดิมรอบ 35 ใส่ 'CA breast' ตัวเล็ก) — จุดเดียวที่ต้องแก้
 // เพราะทุกจุดที่แสดงผล (การ์ดเมนู/ปุ่มสลับ/หัวแท็บ/หัวโหมดแคป/confirm ลบ) อ่านผ่าน spBoardTabDisplayName_() ที่นี่
 // รอบ 160 (เจ้าของสั่ง 2026-12-03): เปลี่ยนชื่อแสดงจาก "CA BREAST" เป็น "MMG & U/S BREAST" (ตัวสะกดตามที่เจ้าของพิมพ์) — id 'mmg' ไม่เปลี่ยน
-var SP_BOARD_TAB_NAME = { mmg: 'MMG & U/S BREAST', vision3d: 'EYE (D01)', ent: 'หูคอจมูก (D02)', ent_hearing: 'การได้ยิน (Tel.66752)' }; // รอบ 165 (เจ้าของ 2026-12-04): ชื่อแท็บกระดาน EYE (D01) · หูคอจมูก (D02) · การได้ยิน (Tel.66752) — ช่องติ๊กในฟอร์มใช้ชื่อเต็มใน SPECIAL_SENDS
+var SP_BOARD_TAB_NAME = { mmg: 'MMG & U/S BREAST', vision3d: 'EYE (D01)', ent: 'หูคอจมูก (D02)', ent_hearing: 'การได้ยิน (D202 · Tel.66752)' }; // รอบ 165 (เจ้าของ 2026-12-04): ชื่อแท็บกระดาน EYE (D01) · หูคอจมูก (D02) · การได้ยิน (Tel.66752) — ช่องติ๊กในฟอร์มใช้ชื่อเต็มใน SPECIAL_SENDS
 function spBoardTabDisplayName_(id) {
   var item = SPECIAL_SEND_BY_ID[id];
   return SP_BOARD_TAB_NAME[id] || (item ? item.name : '');
@@ -3385,6 +3420,7 @@ var WRITE_ACTIONS_NEED_SIGNIN_ = {
   specialStatus: 1, noteUpdate: 1, setDoctorsToday: 1, addDoctor: 1, doctorRename: 1, bulkSentDate: 1, dqSetCTotal: 1, dqSaveRooms: 1,
   dqEnter: 1, dqEnd: 1, dqKeepCounting: 1, dqCancel: 1, dqMove: 1, dqJoin: 1, dqEditQueue: 1, dqSetDoctor: 1, preLog: 1, preEdit: 1, preCancel: 1,
   preActivate: 1, preLink: 1, preImport: 1, qcSetNext: 1, qcVoid: 1, qcUnvoid: 1, cancel: 1,
+  pickupFollow: 1, // รอบ 164/169: โทรแจ้งรับผล / ไม่มารับ
   gynArrived: 1 // รอบ 148: ปุ่ม "มาแล้ว" ของคนนัดตรวจภายในวันอื่น (รายชื่อนรีเวช)
 };
 function apiCall(action, payload, opts) {
@@ -4540,8 +4576,8 @@ function buildSpecialRow(item) {
 // เคยแยกเป็น checkbox static ในแผงตรวจสุขภาพ (sp_reg_inbody) ตอนนี้ย้ายมาอยู่ในแผงนี้ท้ายรายการติดตาม 5 ตัว
 // รอบ 70 (เจ้าของสั่ง 2026-10-07): EKG / ตรวจสายตา / ตาบอดสี ย้ายไปแผง "ใบรับรองแพทย์มี Lab" (#medLabSpecialList) — ข้อมูลยังเป็น specialReg id เดิม
 // ต้องตรงกับ MEDLAB_SPECIAL_IDS_ ใน สถิติบริการ.js · เหลือ inbody/ct_lowdose ในรายการ "นับยอดอย่างเดียว" ของแผงส่งตรวจพิเศษ
-var MEDLAB_SPECIAL_IDS = ['ekg', 'eye_test', 'color_blind', 'us_abdomen']; // รอบ 111: + us_abdomen
-var MEDLAB_SPECIAL_SHORT = { ekg: 'EKG', eye_test: 'ตรวจสายตา (Visual Acuity)', color_blind: 'ตาบอดสี', us_abdomen: 'U/S ช่องท้อง' }; // ป้ายสั้นบนหัวแผง Lab
+var MEDLAB_SPECIAL_IDS = ['ekg', 'eye_test', 'eye_3d', 'color_blind', 'us_abdomen']; // รอบ 111: + us_abdomen
+var MEDLAB_SPECIAL_SHORT = { ekg: 'EKG', eye_test: 'ตรวจสายตา (Visual Acuity)', eye_3d: 'สายตา 3 มิติ', color_blind: 'ตาบอดสี', us_abdomen: 'U/S ช่องท้อง' }; // ป้ายสั้นบนหัวแผง Lab
 var SP_COUNT_ONLY_ITEMS = SPECIAL_SENDS.filter(function (s) { return s.prepLabel == null && MEDLAB_SPECIAL_IDS.indexOf(s.id) === -1; }).filter(function (s) { return s.id !== 'abroad'; }); // รอบ 120: abroad มีแผงของตัวเอง
 
 function buildSpecialSendsUI() {
@@ -5522,7 +5558,7 @@ function expandCheckupPanelIfBlocking_() {
    ========================================================================= */
 var SVC_BAR_POINT_ = 'จุดคีย์ order';
 var SVC_BAR_KEYS_ = ['checkup', 'medGen', 'medLab', 'abroad', 'special']; // รอบ 120: + abroad (ป้ายปุ่ม "ต่างประเทศ")
-var SVC_BAR_LABELS_ = { checkup: 'ตรวจสุขภาพ', medGen: 'ใบรับรองทั่วไป', medLab: 'ใบรับรองมี Lab', abroad: 'ต่างประเทศ', special: 'ส่งตรวจพิเศษ' };
+var SVC_BAR_LABELS_ = { checkup: 'ตรวจสุขภาพ', medGen: 'ใบรับรองแพทย์ทั่วไป', medLab: 'ใบรับรองแพทย์มี Lab', abroad: 'ต่างประเทศ', special: 'ส่งตรวจพิเศษ' };
 var SVC_BAR_PANELS_ = { checkup: ['panelCheckup', 'panelSpecial'], medGen: ['panelMedcertGen'], medLab: ['panelMedcertLab'], abroad: ['panelAbroad'], special: ['panelSpecial'] };
 var SVC_PANEL_IDS_ = ['panelCheckup', 'panelSpecial', 'panelMedcertGen', 'panelMedcertLab', 'panelAbroad'];
 var SVC_PANEL_KEY_ = { panelCheckup: 'checkup', panelSpecial: 'special', panelMedcertGen: 'medGen', panelMedcertLab: 'medLab', panelAbroad: 'abroad' };
@@ -8328,11 +8364,11 @@ function summarizeRecordParts(rec) {
   if (rec.pickupDate) parts.push('นัดรับวันที่ ' + formatThaiDate(rec.pickupDate));
   if (rec.extraCount) parts.push('ตรวจเพิ่ม ' + rec.extraCount + ' รายการ');
   if (rec.vaccineCount) parts.push('วัคซีน ' + rec.vaccineCount + ' เข็ม');
-  if (rec.medCertCount) parts.push('ใบรับรอง ' + rec.medCertCount + ' ใบ');
+  if (rec.medCertCount) parts.push('ใบรับรองแพทย์ทั่วไป ' + rec.medCertCount + ' ใบ');
   if ((rec.specialReg || []).indexOf('abroad') !== -1) {
     // รอบ 120 (F8): แถวต่างประเทศขึ้นต้นด้วยชื่อหมวดนี้แทน "ใบรับรองมี lab" (ไม่ขึ้นในการ์ดส่งตรวจพิเศษ)
     parts.push('ตรวจร่างกายไปต่างประเทศ' + (rec.medCertLabAmount ? (' ' + money(rec.medCertLabAmount) + ' บาท') : ''));
-  } else if (rec.medCertLabAmount) parts.push('ใบรับรองมี lab ' + money(rec.medCertLabAmount) + ' บาท');
+  } else if (rec.medCertLabAmount) parts.push('ใบรับรองแพทย์มี Lab ' + money(rec.medCertLabAmount) + ' บาท');
   // m5 (รอบ 120 ค้าง): แถวต่างประเทศใช้ป้ายของแผงต่างประเทศ ("ค่า DF พบแพทย์") ไม่ใช่ "ฟังผล Lab"
   var abroadRow = (rec.specialReg || []).indexOf('abroad') !== -1;
   if (rec.labFollowup) parts.push((abroadRow ? 'DF พบแพทย์ ' : 'ฟังผล Lab DF ') + money(rec.labFollowup) + ' บาท'); // รอบ 91
@@ -8635,7 +8671,7 @@ function computeSupOpd_(records, dateStr) {
     if (EKG_PROGRAMS.indexOf(prog) !== -1 || has('ekg')) r.ekg++; // คนเดียวนับครั้งเดียว · รอบ 132 K2: + 1sun/2sun
     if (CU_US_PROGRAMS.indexOf(prog) !== -1 || has('us_abdomen')) r.usAbdomen++; // รอบ 111: คนเดียวนับครั้งเดียว (CU_US_PROGRAMS อ่านอย่างเดียว)
     if (has('inbody')) r.inbody++;
-    if (has('eye_test') || has('color_blind')) r.eyeTest++; // คนเดียวนับครั้งเดียว
+    if (has('eye_test') || has('color_blind') || has('eye_3d')) r.eyeTest++; // คนเดียวนับครั้งเดียว
     if (rec.pelvic === 'pap' || rec.pelvic === 'thinprep' || rec.pelvic === 'thinprep_hpv') r.pap++;
     // รอบ 120 (S1): ตรวจร่างกายไปต่างประเทศ = แถวที่ติ๊ก และ ยอด Lab > 0 (วันฟังผล DF อย่างเดียว/ไม่มีค่าใช้จ่าย ไม่นับ) · บวกเข้ายอดรวมหัตถการ · withProc/noProc ไม่แก้
     if (has('abroad') && (Number(rec.medCertLabAmount) || 0) > 0) r.abroad++;
@@ -8657,7 +8693,7 @@ function renderSupOpdSummary(records, dateStr) {
     ['รวมยอดผู้รับบริการ', r.totalPeople, 'ราย', 1], ['มีหัตถการ', r.withProc, 'ราย', 1], ['ไม่มีหัตถการ', r.noProc, 'ราย', 1], ['ยอดรวมหัตถการ', r.total, 'ราย', 1], null,
     ['ตรวจสุขภาพ', r.cntCheckup, 'ราย'], ['ตรวจร่างกายไปต่างประเทศ', r.abroad, 'ราย'], ['ใบรับรองแพทย์รวม', r.medCertAll, 'ราย'],
     ['วัคซีน', r.vaccineShots, 'เข็ม'], ['BMD', r.bmd, 'ราย'], ['MMG + U/S Breast', r.mmgUs, 'ราย'], ['U/S ช่องท้อง', r.usAbdomen, 'ราย'], ['EKG', r.ekg, 'ราย'], ['Inbody', r.inbody, 'ราย'],
-    ['ตรวจสายตา (Visual Acuity) / ตาบอดสี', r.eyeTest, 'ราย'], ['PPD test', r.ppd, 'ราย']
+    ['ตรวจสายตา (Visual Acuity) / ตาบอดสี / สายตา 3 มิติ', r.eyeTest, 'ราย'], ['PPD test', r.ppd, 'ราย']
   ];
   if (r.isSunday) rows.push(['PAP วันอาทิตย์', r.pap, 'ราย']);
   rows.push(['ENT', r.ent, 'ราย'], ['Audiogram', r.entAudio, 'ราย'], ['พบจักษุแพทย์ (Consult eye D01)', r.vision, 'ราย']);
@@ -12560,6 +12596,11 @@ function cuUnreceivedOnly() {
   var el = qs('cuUnreceivedOnly');
   return !!(el && el.checked);
 }
+// รอบ 168: ตัวกรอง "แสดงเฉพาะเคสตรวจภายใน" — เหมือน cuUnreceivedOnly (ไม่ขึ้นกับ CU_PRINT_MODE)
+function cuPelvicOnly() {
+  var el = qs('cuPelvicOnly');
+  return !!(el && el.checked);
+}
 // รอบ 31B ข้อ 3: ค่าค้นหาดิบของ #cuHnSearch (trim อย่างเดียว ไม่ normalize — recordMatchesQuery() จัดการเอง
 // ตามชนิดของคำค้น) ใช้แทน cuHnQuery()/normHnQuery() ในทั้ง 3 มุมมอง — cuHnQuery() ยังอยู่เผื่อโค้ดอื่นอ้างถึง
 function cuSearchQuery() {
@@ -12576,13 +12617,112 @@ function rerenderCuViews() {
   renderCheckupList(LAST_CU_RECORDS, d);
 }
 
+/* =========================================================================
+   รอบ 171 (เจ้าของ 2026-12-15) — แจ้งเตือนข้อมูลไม่ครบ ในรายชื่อตรวจสุขภาพ (หน้าจอล้วน · ไม่พิมพ์ · ไม่บล็อกการบันทึก)
+   ชนิด: checkup = มีโปรแกรมแต่ช่องทางผลตรวจสุขภาพว่าง · pelvic = ตรวจภายในแต่ช่องทางผลตรวจภายในว่าง ·
+   pickup = รอรับ/นัดรับ ยังไม่ลงรับ (ไม่นับแถวติ๊ก ไม่มารับ) · doctor = ไม่มีชื่อแพทย์ (และไม่ได้ติ๊ก ไม่ได้พบแพทย์)
+   แถวยกเลิก/pelvicsun ไม่อยู่ในชุด rows ของหน้านี้อยู่แล้ว (checkupTableRows) · คำนวณจากข้อมูลในหน่วยความจำ ไม่ยิง API
+   ========================================================================= */
+var CU_WARN_KINDS_ = [
+  { id: 'checkup', label: 'ไม่มีช่องทางผลตรวจสุขภาพ', badge: 'ไม่มีช่องทางผลตรวจสุขภาพ' },
+  { id: 'pelvic', label: 'ไม่มีช่องทางผลตรวจภายใน', badge: 'ไม่มีช่องทางผลตรวจภายใน' },
+  { id: 'pickup', label: 'รอรับยังไม่ลงรับ', badge: 'รอรับยังไม่ลงรับ' },
+  { id: 'doctor', label: 'ไม่มีชื่อแพทย์', badge: 'ไม่มีชื่อแพทย์' }
+];
+var CU_WARN_FILTER = ''; // '' = ไม่กรอง · ไม่เก็บข้ามเซสชัน
+function cuWarnKindsOf_(rec) {
+  var out = [];
+  if (!rec || rec.status === 'ยกเลิก' || isPelvicOnlyProgram_(rec.program)) return out;
+  if (rec.program && !rec.deliveryMethod) out.push('checkup');
+  if (isPelvicChosen_(rec.pelvic) && !rec.pelvicMethod) out.push('pelvic');
+  if (PICKUP_METHODS.indexOf(rec.deliveryMethod) !== -1 && !rec.receivedDate && !rec.noShow) out.push('pickup');
+  if (!cuDoctorCellText_(rec) && rec.noDoctor !== true) out.push('doctor');
+  return out;
+}
+function cuWarnBadgeHtml_(rec) {
+  if (CU_PRINT_MODE !== '') return '';
+  var kinds = cuWarnKindsOf_(rec);
+  if (!kinds.length) return '';
+  var txt = CU_WARN_KINDS_.filter(function (k) { return kinds.indexOf(k.id) !== -1; }).map(function (k) { return k.badge; }).join(' · ');
+  return '<span class="cu-warn-badge no-print" data-cu-warn-badge="' + escHtml(kinds.join(',')) + '" data-badge-text="' + escHtml(txt) + '"></span>';
+}
+// วาดแถบ + (ถ้ามีมุมมองการ์ดอยู่) ปรับป้ายแถวตามค่าปัจจุบันของ rec · เรียกทุกครั้งที่ตาราง/การ์ดวาด และหลังบันทึกในแถว (ผ่าน renderCheckupTable)
+function renderCuWarnBar_(rows, dateStr) {
+  var bar = qs('cuWarnBar');
+  if (!bar) return;
+  var counts = {}, total = 0;
+  CU_WARN_KINDS_.forEach(function (k) { counts[k.id] = 0; });
+  (rows || []).forEach(function (rec) {
+    cuWarnKindsOf_(rec).forEach(function (id) { counts[id]++; total++; });
+  });
+  if (CU_WARN_FILTER && !counts[CU_WARN_FILTER]) CU_WARN_FILTER = ''; // ชนิดที่ไม่เหลือแล้ว ⇒ เลิกกรอง (กันตัวกรองค้างที่มองไม่เห็น)
+  if (!total) {
+    bar.innerHTML = '';
+    bar.removeAttribute('data-has');
+    bar.hidden = true;
+  } else {
+    var past = String(dateStr || '') < todayStr();
+    bar.className = 'cu-warn-bar no-print ' + (past ? 'cu-warn-past' : 'cu-warn-today');
+    var h = '<span class="cu-warn-title">⚠ ข้อมูลไม่ครบ</span>';
+    CU_WARN_KINDS_.forEach(function (k) {
+      if (!counts[k.id]) return;
+      var on = (CU_WARN_FILTER === k.id);
+      h += '<button type="button" class="cu-warn-chip' + (on ? ' active' : '') + '" data-cu-warn-kind="' + escHtml(k.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        escHtml(k.label) + ' ' + counts[k.id] + '</button>';
+    });
+    if (CU_WARN_FILTER) h += '<button type="button" class="cu-warn-clear" data-cu-warn-clear="1">ล้าง</button>';
+    bar.innerHTML = h;
+    bar.setAttribute('data-has', '1');
+    bar.hidden = (CU_VIEW === 'gyn');
+  }
+  // ป้ายแถวในมุมมองการ์ดที่วาดอยู่ (ไม่วาดการ์ดใหม่ — กันทับช่องที่กำลังพิมพ์)
+  var lw = qs('cuListWrap');
+  if (lw) lw.querySelectorAll('.cu-person').forEach(function (box) {
+    var rid = box.getAttribute('data-cu-person-id');
+    var head = box.querySelector('.cu-person-head');
+    if (!head) return;
+    var old = head.querySelector('[data-cu-warn-badge]');
+    var rec = null;
+    (rows || []).forEach(function (r) { if (r.recordId === rid) rec = r; });
+    var html = rec ? cuWarnBadgeHtml_(rec) : '';
+    var nowKinds = rec ? cuWarnKindsOf_(rec).join(',') : '';
+    if ((old ? old.getAttribute('data-cu-warn-badge') : '') === nowKinds) return; // ไม่เปลี่ยน ⇒ ไม่แตะ DOM (กันเลย์เอาต์ขยับระหว่างผู้ใช้กำลังคลิก)
+    if (old) old.parentNode.removeChild(old);
+    if (html) {
+      var tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      var prog = head.querySelector('.cu-person-prog');
+      if (prog) head.insertBefore(tmp.firstChild, prog); else head.appendChild(tmp.firstChild);
+    }
+  });
+}
+function bindCuWarnBar_() {
+  var bar = qs('cuWarnBar');
+  if (!bar) return;
+  bar.addEventListener('click', function (e) {
+    var t = e.target;
+    var chip = t && t.closest ? t.closest('[data-cu-warn-kind]') : null;
+    var clr = t && t.closest ? t.closest('[data-cu-warn-clear]') : null;
+    if (chip) { var k = chip.getAttribute('data-cu-warn-kind'); CU_WARN_FILTER = (CU_WARN_FILTER === k) ? '' : k; rerenderCuViews(); }
+    else if (clr) { CU_WARN_FILTER = ''; rerenderCuViews(); }
+  });
+}
+// รอบ 171 (W4): คิวของแถวที่ "ไม่ระบุชื่อแพทย์" — กติกาเดียวกับชนิด doctor ของแถบเตือน · คิวว่าง ⇒ HN · เรียงตาม compareByQueue
+function cuMissingDoctorLabels_(rows) {
+  return (rows || []).filter(function (rec) { return rec && rec.status !== 'ยกเลิก' && !cuDoctorCellText_(rec) && rec.noDoctor !== true; })
+    .slice().sort(compareByQueue)
+    .map(function (rec) { return String(rec.queue || rec.patientHn || '—'); });
+}
+
 /* รวมตัวกรองค้นหา (คิว/HN/ชื่อ) + "ยังไม่รับผล" เข้าที่เดียว — ทำงานร่วมกันได้ (AND) ใช้แทนที่บรรทัด
    `hnQ ? rows.filter(...) : rows` เดิมในทั้ง 3 มุมมอง (renderCheckupTable/renderCheckupPendingReport/renderCheckupList) */
 function cuFilterRows(rows) {
   var q = cuSearchQuery();
   var unreceivedOnly = cuUnreceivedOnly();
+  var pelvicOnly = cuPelvicOnly(); // รอบ 168
   return rows.filter(function (r) {
-    return (!q || recordMatchesQuery(r, q)) && (!unreceivedOnly || recordHasPendingResults(r));
+    return (!q || recordMatchesQuery(r, q)) && (!unreceivedOnly || recordHasPendingResults(r)) && (!pelvicOnly || isPelvicChosen_(r.pelvic)) &&
+      (!CU_WARN_FILTER || cuWarnKindsOf_(r).indexOf(CU_WARN_FILTER) !== -1); // รอบ 171
   });
 }
 
@@ -13353,7 +13493,10 @@ function checkupExtraSummaryHtml(rows) {
   html += '<div class="cu-extra-line">ยอด U/S (P3+4 · P2 อาทิตย์) <b>' + usCount + '</b> ราย · consult <b>' + consultTotal + '</b> แพทย์ (<b>' + consultPeople + '</b> เคส)</div>';
   if (doctors.length > 0) {
     // ชื่อแพทย์เป็นข้อความที่เจ้าหน้าที่พิมพ์เอง ⇒ ต้องผ่าน escHtml() เสมอ กัน < > โดนอ่านเป็นแท็ก
-    var parts = doctors.map(function (d) { return escHtml(d.name) + ' = ' + d.count + ' เคส'; });
+    var missQ_ = cuMissingDoctorLabels_(rows); // รอบ 171 (W4)
+    var parts = doctors.map(function (d) {
+      return escHtml(d.name) + ' = ' + d.count + ' เคส' + ((d.name === 'ไม่ระบุชื่อแพทย์' && missQ_.length) ? (' (' + missQ_.map(escHtml).join(', ') + ')') : '');
+    });
     html += '<div class="cu-extra-line">แยกตามแพทย์ : ' + parts.join(' · ') + '</div>';
   }
   html += '</div>';
@@ -13394,6 +13537,8 @@ function cuWideFootHtml_(rows, cancelledCount) {
   var docs = checkupDoctorCounts(rows).map(function (d) {
     return '<span class="cu-foot-name">' + escHtml(d.name) + '</span><span class="cu-foot-n">' + d.count + ' เคส</span>';
   }).join('');
+  var missQ = cuMissingDoctorLabels_(rows); // รอบ 171 (W4): บอกด้วยว่าคิวไหนไม่ระบุแพทย์ (พิมพ์ลงกระดาษ)
+  if (missQ.length) docs += '<span class="cu-foot-q">ไม่ระบุชื่อแพทย์ ' + missQ.length + ' ราย (' + missQ.map(escHtml).join(', ') + ')</span>';
   return '<div class="cu-foot-block"><div class="cu-foot-head">' + escHtml(head) + '</div>' + (docs ? '<div class="cu-foot-docs">' + docs + '</div>' : '') + '</div>';
 }
 /* รอบ 156 (เจ้าของ 2026-12-01): ใบ "รายชื่อเก็บข้อมูล" (CU_PRINT_MODE 'data') ต่อท้ายแถวรวมด้วย "ส่งตรวจนรีเวช N ราย" + แยกชนิด
@@ -13421,6 +13566,7 @@ function renderCheckupTable(records, dateStr) {
   var wrap = qs('cuTableWrap');
   if (!wrap) return;
   var rows = checkupTableRows(records);
+  renderCuWarnBar_(rows, dateStr); // รอบ 171
 
   if (rows.length === 0) {
     wrap.innerHTML = '<p class="muted">ยังไม่มีผู้รับบริการตรวจสุขภาพของวันที่ ' + escHtml(formatThaiDate(dateStr)) + '</p>';
@@ -13451,7 +13597,7 @@ function renderCheckupTable(records, dateStr) {
   // รอบ 67: คิวยกเลิก/ขาดหายของทั้งวัน (K ในแถวสรุปนับทั้งวันเสมอ แม้กำลังค้นหา) · SAVE_QUEUE นับเฉพาะเมื่อดูวันนี้ (payload ไม่มีวันที่ — บันทึกลงวันนี้เสมอ)
   var cancelledSlots = cuCancelledQueueSlots_(records, (dateStr === todayStr()) ? cuPendingSaveQueues_() : []);
   // แถวยกเลิกแสดงเฉพาะตอนไม่ค้นหา และไม่เปิด "ยังไม่รับผล" (ค้นหาคน/กรองคน ⇒ ไม่มีแถวยกเลิกมาปน)
-  var showCancelled = !cuSearchQuery() && !cuUnreceivedOnly();
+  var showCancelled = !cuSearchQuery() && !cuUnreceivedOnly() && !cuPelvicOnly() && !CU_WARN_FILTER;
   var tableItems = shownRows.slice();
   if (showCancelled) cancelledSlots.forEach(function (q) { tableItems.push({ queue: q, _cuCancelled: true }); });
   tableItems.sort(compareByQueue);
@@ -13486,7 +13632,7 @@ function renderCheckupTable(records, dateStr) {
     html += '<tr>' +
       '<td>' + escHtml(rec.queue || '—') + '</td>' +
       '<td>' + escHtml(rec.patientHn || '') + '</td>' +
-      '<td>' + escHtml((rec.patientPrefix ? (String(rec.patientPrefix).trim() + ' ') : '') + (rec.patientName || '')) + (CU_PRINT_MODE === '' ? cuOpdCardBadgeHtml_(rec, true) : '') + '</td>' + // รอบ 157: ป้ายบนจอเท่านั้น (โหมดพิมพ์ sign/data ไม่ใส่)
+      '<td>' + escHtml((rec.patientPrefix ? (String(rec.patientPrefix).trim() + ' ') : '') + (rec.patientName || '')) + (CU_PRINT_MODE === '' ? cuOpdCardBadgeHtml_(rec, true) : '') + cuWarnBadgeHtml_(rec) + '</td>' + // รอบ 157: ป้ายบนจอเท่านั้น (โหมดพิมพ์ sign/data ไม่ใส่)
       '<td>' + escHtml(programLabelForPrint(rec.program)) + '</td>' +
       '<td class="cu-col-amt">' + money(amt) + '</td>' +
       '<td>' + (pelvicTested ? escHtml(pelvicTypeLabel(rec)) : '-') + '</td>' +
@@ -14937,6 +15083,7 @@ function renderCheckupList(records, dateStr) {
   var wrap = qs('cuListWrap');
   if (!wrap) return;
   var rows = checkupTableRows(records);
+  renderCuWarnBar_(rows, dateStr); // รอบ 171
   if (rows.length === 0) {
     wrap.innerHTML = '<p class="muted">ยังไม่มีผู้รับบริการตรวจสุขภาพของวันที่ ' + escHtml(formatThaiDate(dateStr)) + '</p>';
     updateCuHnHint(0, 0);
@@ -14968,6 +15115,7 @@ function renderCheckupList(records, dateStr) {
         '<span class="cu-person-hn">' + escHtml(rec.patientHn || '') + '</span>' +
         '<span class="cu-person-name">' + escHtml(nameWithPrefix) + '</span>' +
         cuOpdCardBadgeHtml_(rec, false) + // รอบ 157: ป้าย no-print
+        cuWarnBadgeHtml_(rec) + // รอบ 171: ป้ายข้อมูลไม่ครบ (no-print)
         (progLabel ? '<span class="cu-person-prog">' + progLabel + '</span>' : '') +
       '</div>' +
       '<div class="record-item">' + recordItemHtml(rec, false) + cuNoteHtml(rec) + '</div>' +
@@ -15026,12 +15174,9 @@ function setCuView(view) {
   // หัวใบของมุมมองตาราง/รายการ (#cuTableHeading) ไม่เกี่ยวกับใบรายชื่อส่งนรีเวช ⇒ ซ่อนเมื่ออยู่มุมมองนี้ (ใบพิมพ์มีเฉพาะตารางนรีเวช)
   var cuHeadEl = qs('cuTableHeading');
   if (cuHeadEl) cuHeadEl.hidden = (CU_VIEW === 'gyn');
-  ['btnCuViewGyn'].forEach(function (id) {
-    var b = qs(id);
-    if (!b) return;
-    var active = (CU_VIEW === 'gyn');
-    b.className = 'btn' + (active ? '' : ' secondary');
-  });
+  var cuWarnEl_ = qs('cuWarnBar'); // รอบ 171: มุมมองนรีเวชไม่มีแถบเตือน
+  if (cuWarnEl_) cuWarnEl_.hidden = (CU_VIEW === 'gyn') || !cuWarnEl_.getAttribute('data-has');
+  if (typeof syncCuNavActive_ === 'function') syncCuNavActive_(); // รอบ 173: ปุ่มบนสุด active ตามมุมมอง (typeof guard: เทสต์ extract setCuView เข้า vm)
   var loadBtn = qs('btnCuLoad'); // ตัวแทนมุมมอง list — ไม่ใส่คลาส small (ขนาดเดิมของปุ่มนี้ไม่เคยเป็น small)
   if (loadBtn) loadBtn.className = 'btn' + (CU_VIEW === 'list' ? '' : ' secondary');
 }
@@ -15466,7 +15611,7 @@ var MC_LOADING = false;
 var MC_ERR = '';
 // ชนิดแถวสำหรับยอดท้ายรายชื่อ (D6) — แยกกันไม่ซ้ำ ตัวแรกที่เข้า = ชนิดของแถว · ลำดับแสดงตามตัวอย่างในสเปก
 var MC_TYPE_ORDER_ = [
-  { id: 'lab', label: 'มี Lab' }, { id: 'cert', label: 'ใบรับรองทั่วไป' }, { id: 'abroad', label: 'ไปต่างประเทศ' },
+  { id: 'lab', label: 'มี Lab' }, { id: 'cert', label: 'ใบรับรองแพทย์ทั่วไป' }, { id: 'abroad', label: 'ไปต่างประเทศ' },
   { id: 'vaccine', label: 'วัคซีน' }, { id: 'pelvic', label: 'ตรวจภายในอย่างเดียว' }, { id: 'other', label: 'อื่น ๆ' }
 ];
 function mcNum_(v) { var n = Number(v); return (isFinite(n) && n > 0) ? n : 0; }
@@ -15531,6 +15676,28 @@ function mcFillDoctorOptions_(rows) {
   names.forEach(function (n) { if (n && !have[n]) { have[n] = true; add += '<option value="' + escHtml(n) + '"></option>'; } });
   if (add) list.insertAdjacentHTML('beforeend', add);
 }
+// รอบ 174 (M2): ช่อง "รายการ" ของหน้า 📄 — บรรทัดละอย่าง: ชนิด (ทุกชนิดที่แถวมี) → MMG/U/S Breast → ชนิดตรวจภายใน → Consult D01/D02/D202
+// ไม่มีเงิน/คิว/ผู้บันทึก/รายการตรวจอื่น (BMD, EKG, สายตา, ตาบอดสี, U/S ช่องท้อง, InBody) · ไม่แตะ summarizeRecordParts (หน้า 📋 ใช้ร่วม)
+function mcItemLines_(rec) {
+  var lines = [];
+  var abroad = mcIsAbroad_(rec); // ผู้ตรวจ M2 (รอบ 120 F8): แถวต่างประเทศเก็บยอดใน medCertLabAmount ⇒ ไม่ขึ้นป้ายมี Lab/ฟังผล Lab
+  if (!abroad && (mcNum_(rec.medCertLabAmount) > 0 || mcMedLabSpecialOn_(rec))) lines.push('ใบรับรองแพทย์มี Lab');
+  if (mcNum_(rec.medCert5) + mcNum_(rec.medCertDriver) > 0) lines.push('ใบรับรองแพทย์ทั่วไป');
+  if (!abroad && (mcNum_(rec.labFollowup) > 0 || !!rec.labFollowupFree)) lines.push('ฟังผล Lab');
+  if (abroad) lines.push('ไปต่างประเทศ');
+  if (mcNum_(rec.vaccineCount) > 0 || (rec.vaccineCodes && rec.vaccineCodes.length > 0)) lines.push('วัคซีน');
+  if (isPelvicOnlyProgram_(rec.program)) lines.push('ตรวจภายในอย่างเดียว');
+  var regs = [].concat(rec.specialReg || [], rec.specialPrep || [], rec.specialSent || [], rec.specialBack || []);
+  var has = function (id) { return regs.indexOf(id) !== -1; };
+  if (has('mmg')) lines.push('MMG');
+  if (has('us_breast')) lines.push('U/S Breast');
+  var pel = { pap: 'Pap', thinprep: 'Thinprep', thinprep_hpv: 'Thinprep + HPV' }[rec.pelvic];
+  if (pel) lines.push(pel);
+  if (has('vision3d')) lines.push('Consult พบจักษุแพทย์ (D01)');
+  if (has('ent')) lines.push('Consult หูคอจมูก (D02)');
+  if (has('ent_hearing')) lines.push('Consult การได้ยิน (D202)');
+  return lines;
+}
 function mcRowHtml_(rec) {
   var id = String(rec.recordId || '');
   var name = String(rec.patientName || '').trim();
@@ -15545,11 +15712,12 @@ function mcRowHtml_(rec) {
     '<td>' + escHtml(rec.queue || '') + '</td>' +
     '<td>' + escHtml(rec.patientHn || '') + '</td>' +
     '<td class="mc-left">' + nameHtml + '</td>' +
-    '<td class="mc-left">' + escHtml(summarizeRecordParts(rec).join(' · ')) + '</td>' +
+    '<td class="mc-left mc-items">' + mcItemLines_(rec).map(function (l) { return '<div>' + escHtml(l) + '</div>'; }).join('') + '</td>' +
     '<td class="mc-money">' + escHtml(money(recordGrandTotal(rec))) + '</td>' +
     '<td><input type="text" class="mc-doctor" list="doctorNameOptions" autocomplete="off" maxlength="100"' +
       ' data-mc-doctor="' + escHtml(id) + '" data-before="' + escHtml(doctor) + '" value="' + escHtml(doctor) + '" aria-label="แพทย์">' +
       '<div class="cu-note-state mc-state" aria-live="polite"></div></td>' +
+    '<td class="mc-left">' + escHtml(rec.staffName || '') + '</td>' + // รอบ 174 (M3)
     '</tr>';
 }
 function mcRender_() {
@@ -15573,7 +15741,7 @@ function mcRender_() {
       html += '<p class="muted" id="mcNoMatch">ไม่พบรายการที่ตรงกับคำค้น</p>';
     } else {
       html += '<div class="scroll-x"><table class="report-table cu-table mc-table" id="mcTable"><thead><tr>' +
-        '<th>คิว</th><th>HN</th><th class="mc-left">ชื่อ-สกุล</th><th class="mc-left">รายการ</th><th>ยอดเงิน</th><th>แพทย์</th>' +
+        '<th>คิว</th><th>HN</th><th class="mc-left">ชื่อ-สกุล</th><th class="mc-left">รายการ</th><th>ยอดเงิน</th><th>แพทย์</th><th class="mc-left">ผู้บันทึก</th>' +
         '</tr></thead><tbody>' + shown.map(mcRowHtml_).join('') + '</tbody></table></div>';
     }
     if (hint) {
@@ -15766,7 +15934,7 @@ function gynRowsTableHtml_(rows) {
       '<td class="gyn-c-no">' + (i + 1) + '</td>' +
       '<td class="gyn-c-q">' + escHtml(queueText) + '</td>' +
       '<td class="gyn-c-hn">' + escHtml(r.hn || '') + '</td>' +
-      '<td class="gyn-c-name">' + escHtml(fullName) + '</td>' +
+      '<td class="gyn-c-name">' + escHtml(fullName) + (r.medLab ? ' <span class="gyn-medlab-badge">[ใบรับรองแพทย์มี Lab]</span>' : '') + '</td>' + // รอบ 173 (G4): ติดใบพิมพ์/รูปด้วย
       '<td class="gyn-c-type">' + escHtml(pelvicShortLabel_(r.pelvic)) + '</td>' +
       '<td class="gyn-c-date">' + escHtml(formatThaiDateShort(r.serviceDate)) + '</td>' +
       '</tr>';
@@ -15779,7 +15947,9 @@ function gynShell_(dateStr) {
   GYN_SHOWN_DATE = dateStr;
   // รอบ 121 (G1/G5): ปุ่มบันทึกรูป disabled ไว้ก่อนเสมอ — renderGynRows_ เปิดให้เมื่อมีแถวเท่านั้น (ยังไม่โหลด/ล้มเหลว/ว่าง ⇒ ปิด · รอบ 122: วันอาทิตย์โหลดตามปกติแล้ว ไม่ใช่กรณีปิดอีก)
   // รอบ 141 (N9): ปุ่มรูป (#btnGynImage) ย้ายไปอยู่แถวเดียวกับปุ่มพิมพ์ใน renderGynFiltered_ — วาดเฉพาะเมื่อมีแถวที่แสดงอยู่ (ไม่มีแถวปุ่มว่างด้านบน · แทน G5 disabled)
-  wrap.innerHTML = '<h2 class="gyn-head" id="cuGynHeading">รายชื่อตรวจนรีเวช — ' + escHtml(cuHeadingDate_(dateStr)) + '</h2>' +
+  // รอบ 173 (G5): "Consult N ราย" ตัวแดง หลังหัว · N = แถวทั้งวันของรายชื่อ (= "ส่งตรวจนรีเวช N ราย" ท้ายใบ) ไม่ขึ้นกับคำค้น · เฉพาะเมื่อโหลดสำเร็จแล้ว
+  var gynConsultHtml_ = (GYN_ROWS_READY_ && GYN_ALL_ROWS_.length) ? (' <span class="gyn-consult-n">Consult ' + GYN_ALL_ROWS_.length + ' ราย</span>') : '';
+  wrap.innerHTML = '<h2 class="gyn-head" id="cuGynHeading">รายชื่อตรวจนรีเวช (D04) — ' + escHtml(cuHeadingDate_(dateStr)) + gynConsultHtml_ + '</h2>' +
     '<div id="cuGynBody"></div>';
   return qs('cuGynBody');
 }
@@ -16001,7 +16171,8 @@ function gynPelvicOnlyRows_(records, dateStr) {
     if (rec.date && String(rec.date) !== String(dateStr)) return;
     out.push({
       recordId: rec.recordId, queue: rec.queue || '', hn: rec.patientHn || '', prefix: rec.patientPrefix || '',
-      name: rec.patientName || '', pelvic: rec.pelvic, serviceDate: dateStr, otherDay: false
+      name: rec.patientName || '', pelvic: rec.pelvic, serviceDate: dateStr, otherDay: false,
+      medLab: !isPelvicOnlyProgram_(rec.program) // รอบ 173 (G4): แถวไม่มีโปรแกรม = มาจากใบรับรองแพทย์มี Lab
     });
   });
   return out;
@@ -16134,10 +16305,10 @@ function loadGynList() {
   // รอบ 122b: กำลังพิมพ์/เลือกในกล่องแก้ ⇒ ไม่โหลดทับ (โหลดใหม่จะวาดกล่องทิ้ง) · รอบ 122c (ผู้ตรวจ m1): วันที่เปลี่ยน ⇒ โหลดเสมอ (กันจอค้างวันเก่า)
   if (dateStr === GYN_SHOWN_DATE && isFocusInGynEdit_()) return;
   var seq = ++GYN_SEQ;
+  GYN_ROWS_READY_ = false; // รอบ 141: ระหว่างโหลดห้ามวาดใหม่จากช่องค้นหา · รอบ 173 (ผู้ตรวจ m3): ตั้งก่อน gynShell_ ⇒ หัวไม่โชว์ "Consult N ราย" ของวันเก่าระหว่างโหลด
   var body = gynShell_(dateStr);
   if (!body) return;
   GYN_LAST_ROWS = [];
-  GYN_ROWS_READY_ = false; // รอบ 141: ระหว่างโหลดห้ามวาดใหม่จากช่องค้นหา
   body.innerHTML = '<p class="muted">กำลังโหลด...</p>';
   // รอบ 122 (P4): แทนกติการอบ 119ช G6 (วันอาทิตย์ไม่ยิงเซิร์ฟเวอร์) — ยิง gynList + today (pelvicsun) คู่ขนาน รอทั้งคู่ · อันใดอันหนึ่งเสีย ⇒ กล่องโหลดไม่สำเร็จ (ห้ามแสดงครึ่งเดียว)
   var pGyn = apiCall('gynList', { staffKey: STATE.staffKey, date: dateStr }, { timeoutMs: readTimeoutMs_() });
@@ -16167,9 +16338,44 @@ function openGynView_() {
   setCuView('gyn');
   loadGynList(); // G12: อ่านจากแถวจริงทุกครั้งที่เปิด
 }
+// รอบ 173 (G2): ปุ่มบนสุด 🌸 ⇒ เปิดหน้า checkupTable ในมุมมองนรีเวชเลย (ไม่โหลดรายชื่อตรวจสุขภาพก่อน) · ใช้ #cuDate/#cuHnSearch ร่วม
+var CU_OPEN_GYN_ = false;
+function openGynFromNav_() {
+  CU_OPEN_GYN_ = true;
+  showScreen('checkupTable');
+  CU_OPEN_GYN_ = false;
+}
+// รอบ 173 (G2): ปุ่มบนสุดที่ active = 🌸 เมื่อหน้ารายชื่ออยู่มุมมอง gyn · 🩺 เมื่อมุมมองอื่น · หน้าอื่น ⇒ ไม่มีตัว active
+function syncCuNavActive_() {
+  var scr = qs('checkupTableScreen');
+  var vis = !!(scr && scr.style.display === 'block');
+  var gynB = qs('gynNavBtn'), chkB = document.querySelector('.nav-link[data-target="checkupTable"]');
+  if (gynB) gynB.classList.toggle('secondary', !(vis && CU_VIEW === 'gyn'));
+  if (chkB) chkB.classList.toggle('secondary', !(vis && CU_VIEW !== 'gyn'));
+}
 // โหลดมุมมองที่เปิดอยู่ใหม่ (ข้ามวัน/เปลี่ยนวัน) — gyn ไม่ผ่าน loadCheckupTable
 function reloadCurrentCuView_() {
   if (CU_VIEW === 'gyn') loadGynList(); else loadCheckupTable(CU_VIEW);
+}
+// รอบ 170 (เจ้าของ 2026-12-15): เปลี่ยนวันที่ #cuDate ⇒ โหลดมุมมองที่เปิดอยู่ของวันใหม่ทันที (ไม่ต้องกด "ดูรายชื่อ")
+// ระหว่างรอ: ห้ามเหลือแถวของวันเก่าให้แก้/ค้น (ล้าง LAST_CU_RECORDS + กล่องรายชื่อ ⇒ "กำลังโหลด...") · คำตอบของวันเก่าที่มาช้า
+// ถูกทิ้งโดยตัวเช็ค !== dateStr ใน loadCheckupTableRun_/loadGynList (seq) · ยังไม่เคยเปิดมุมมองใดเลย ⇒ ไม่ทำอะไร · ช่องค้นหา/ตัวกรองคงค่า
+// งานพิมพ์ค้างในช่องแก้ไข: บันทึกเองตอน blur (ย้ายโฟกัสมาที่ช่องวันที่) ก่อน change จะยิง — ที่นี่ไม่มีที่เก็บร่างอื่น
+function onCuDateChanged_() {
+  var tw = qs('cuTableWrap'), lw = qs('cuListWrap');
+  var rendered = !!(CU_LOADED_DATE || (CU_VIEW === 'gyn' && GYN_SHOWN_DATE) ||
+    (tw && tw.innerHTML.trim() !== '') || (lw && lw.innerHTML.trim() !== ''));
+  if (!rendered) return;
+  CU_LOADED_DATE = '';
+  LAST_CU_RECORDS = [];
+  var loadingHtml = '<p class="muted">กำลังโหลด...</p>';
+  if (tw) tw.innerHTML = loadingHtml;
+  if (lw) lw.innerHTML = loadingHtml;
+  var hint = qs('cuHnHint');
+  if (hint) { hint.hidden = true; hint.textContent = ''; }
+  var warnBar = qs('cuWarnBar'); // รอบ 171: แถบเตือนของวันเก่าต้องไม่ค้าง
+  if (warnBar) { warnBar.innerHTML = ''; warnBar.removeAttribute('data-has'); warnBar.hidden = true; }
+  reloadCurrentCuView_();
 }
 
 /* ตัวกลางที่ปุ่มแบบตาราง/แบบการ์ดเรียก — ถ้าข้อมูลของวันที่เลือกอยู่โหลดไว้แล้ว (CU_LOADED_DATE ตรงกับ #cuDate)
@@ -16837,14 +17043,15 @@ function sentMonthMatches_(item) {
 }
 function sentRowMatchesSearch_(item, q) { return pendingRowMatchesSearch_({ patientHn: item && item.hn, patientName: item && item.name }, q); }
 
-function pendingRowsForKind(kind, skipDateFilter) {
+var PENDING_NOSHOW_KEY_ = '__noshow'; // รอบ 164: chip "ไม่มารับ" ของแท็บรอรับ / นัดรับ
+function pendingRowsForKind(kind, skipDateFilter, withNoShow) {
   if (kind === 'sent') return SENT_LOADED ? SENT_ITEMS.filter(function (it) { return skipDateFilter || sentMonthMatches_(it); }) : []; // รอบ 147: ตัวกรองเดือน = เดือนของวันที่ส่งออก
   if (kind === 'lab') return pendingLabRows_(skipDateFilter);
   return PENDING_RECORDS.filter(function (rec) {
     var p = rec && rec.pending;
     if (!p) return false;
     if (!pendingRowMatchesDate_(rec, skipDateFilter, kind)) return false;
-    if (kind === 'pickup') return !!p.checkupPickup; // รอบ 73: รอมารับ — ตัวกรองวันที่ + ค้นหาใช้ชุดเดียวกับชนิดอื่น
+    if (kind === 'pickup') return !!p.checkupPickup && (withNoShow || !rec.noShow); // รอบ 73 · รอบ 164 P5/O7: แถวไม่มารับไม่นับในรายการหลัก/ตัวเลขบนแท็บ: รอมารับ — ตัวกรองวันที่ + ค้นหาใช้ชุดเดียวกับชนิดอื่น
     return kind === 'pelvic' ? !!p.pelvicExport : !!p.checkupExport;
   });
 }
@@ -16882,7 +17089,7 @@ function pendingRowsForChips_(kind) {
   if (kind === 'sent') { // รอบ 147 (W5): ค้นหาข้ามทุกเดือน — มีคำค้น ⇒ ไม่ใช้ตัวกรองเดือน
     return pendingRowsForKind('sent', !!q).filter(function (it) { return sentRowMatchesSearch_(it, q); });
   }
-  return pendingRowsForKind(kind).filter(function (rec) { return pendingRowMatchesSearch_(rec, q); });
+  return pendingRowsForKind(kind, false, kind === 'pickup').filter(function (rec) { return pendingRowMatchesSearch_(rec, q); });
 }
 
 // รอบ 75: ช่องทางของแถวตามชนิดแท็บ — checkup/pickup = deliveryMethod · pelvic = pelvicMethod (ว่าง ⇒ '__none')
@@ -16890,13 +17097,14 @@ function pendingMethodKey_(rec, kind) {
   if (kind === 'sent') return (rec && rec.kind) || ''; // รอบ 147: chip แถวล่างของแท็บส่งออกแล้ว = ประเภท
   if (kind === 'lab') return (rec && rec._labMethod) ? rec._labMethod : PENDING_METHOD_NONE_; // รอบ 119ง
   if (kind === 'pelvic') return (rec && rec.pelvicMethod) ? rec.pelvicMethod : PENDING_METHOD_NONE_;
+  if (kind === 'pickup' && rec && rec.noShow) return PENDING_NOSHOW_KEY_; // รอบ 164 O7
   return (rec && rec.deliveryMethod) || '';
 }
 
 function pendingShownRows() {
   var m = PENDING_METHOD;
   return pendingRowsForChips_(PENDING_KIND)
-    .filter(function (rec) { return !m || pendingMethodKey_(rec, PENDING_KIND) === m; })
+    .filter(function (rec) { return m ? (pendingMethodKey_(rec, PENDING_KIND) === m) : !(PENDING_KIND === 'pickup' && rec.noShow); }) // รอบ 164 O7: "ทั้งหมด" ไม่รวมแถวไม่มารับ
     .slice().sort(PENDING_KIND === 'sent' ? compareSentRow_ : comparePendingRow_);
 }
 
@@ -16914,6 +17122,7 @@ function compareSentRow_(a, b) {
 function pendingMethodLabel_(m) {
   if (PENDING_KIND === 'sent') return SENT_KIND_CHIP_LABEL_[m] || m; // รอบ 147
   if (m === PENDING_METHOD_NONE_) return 'ยังไม่ระบุ';
+  if (m === PENDING_NOSHOW_KEY_) return 'ไม่มารับ'; // รอบ 164
   if (m === 'รอรับด้วยตนเอง' || m === DELIVERY_PICKUP_APPOINTMENT) return m;
   return shortDeliveryLabel(m);
 }
@@ -16923,7 +17132,7 @@ function pendingMethodLabel_(m) {
 function pendingMethodChipKeys_(kind) {
   if (kind === 'sent') return SENT_KIND_ORDER_.slice(); // รอบ 147: ทั้งหมด · ผลตรวจสุขภาพ · มะเร็งปากมดลูก · ผล Lab · รับผลเอง (ตัวเลข 0 ก็ยังโชว์)
   if (kind === 'checkup') return SEND_OUT_METHODS.slice();
-  if (kind === 'pickup') return PICKUP_METHODS.slice();
+  if (kind === 'pickup') return PICKUP_METHODS.concat([PENDING_NOSHOW_KEY_]); // รอบ 164: + chip ไม่มารับ
   var seen = {};
   pendingRowsForKind(kind).forEach(function (rec) { seen[pendingMethodKey_(rec, kind)] = true; });
   if (PENDING_METHOD) seen[PENDING_METHOD] = true;
@@ -16994,7 +17203,9 @@ function renderPendingMethodChips_() {
     return '<button type="button" class="' + cls + '" data-pending-method="' + escHtml(key) + '" aria-pressed="' + (PENDING_METHOD === key ? 'true' : 'false') + '">' +
       escHtml(label) + ' <span class="pending-chip-n">' + n + '</span></button>';
   }
-  var html = chip('', 'ทั้งหมด', base.length);
+  var allN = base.length;
+  if (PENDING_KIND === 'pickup') allN -= (counts[PENDING_NOSHOW_KEY_] || 0); // รอบ 164: "ทั้งหมด" ไม่รวมแถวไม่มารับ
+  var html = chip('', 'ทั้งหมด', allN);
   pendingMethodChipKeys_(PENDING_KIND).forEach(function (k) { html += chip(k, pendingMethodLabel_(k), counts[k] || 0); });
   box.innerHTML = html;
 }
@@ -17078,6 +17289,195 @@ function updatePendingBulkButton() {
   btn.textContent = isPickup ? ('บันทึกรับผลแล้ว (' + n + ' ราย)') : ('บันทึกวันที่ส่งออก (' + n + (PENDING_KIND === 'lab' ? ' รายการ)' : ' ราย)'));
 }
 
+// ===================== รอบ 169 — แก้ช่องทางส่งผลในหน้าติดตามผล (บันทึกทันที) =====================
+// ผลตรวจสุขภาพ/รอรับ ⇒ noteUpdate deliveryMethod · มะเร็งปากมดลูก ⇒ pelvicMethod · ผล Lab ⇒ labTrack + labTrackBefore (เฉพาะตัวนั้น)
+function pendingMethodOptions_(kind) {
+  if (kind === 'lab') return LAB_TRACK_METHODS.slice();
+  var all = ['รอรับด้วยตนเอง', 'ส่งทางไปรษณีย์', 'ส่งทาง E-mail', 'ส่งทาง Whatsapp', DELIVERY_PICKUP_APPOINTMENT];
+  return kind === 'pelvic' ? all.filter(function (m) { return m !== DELIVERY_PICKUP_APPOINTMENT; }) : all; // เซิร์ฟเวอร์ปัด นัดรับวันที่ ของตรวจภายในเป็น ''
+}
+function pendingCurrentMethod_(rec, kind) {
+  if (kind === 'lab') return rec._labMethod || '';
+  if (kind === 'pelvic') return rec.pelvicMethod || '';
+  return rec.deliveryMethod || '';
+}
+function pendingChannelCellHtml_(rec, kind) {
+  var cur = pendingCurrentMethod_(rec, kind);
+  var key = pendingRowKey_(rec);
+  var opts = pendingMethodOptions_(kind);
+  var h = '';
+  h += '<select class="pending-method-sel no-print" data-pending-sel="' + escHtml(key) + '" data-prev="' + escHtml(cur) + '" aria-label="ช่องทางส่งผล">';
+  if (!cur) h += '<option value="" selected disabled>ยังไม่ระบุช่องทาง</option>';
+  opts.forEach(function (m) {
+    h += '<option value="' + escHtml(m) + '"' + (m === cur ? ' selected' : '') + '>' + escHtml(m) + '</option>';
+  });
+  h += '</select>';
+  if (kind !== 'lab' && kind !== 'pelvic' && cur === DELIVERY_PICKUP_APPOINTMENT) {
+    h += '<div class="pending-pickupdate-row no-print"><input type="date" class="pending-pickupdate" data-pending-pickupdate="' + escHtml(key) + '" value="' + escHtml(rec.pickupDate || '') + '" aria-label="วันนัดรับ"></div>';
+  }
+  return h;
+}
+function pendingFindRec_(recordId) {
+  for (var i = 0; i < PENDING_RECORDS.length; i++) if (PENDING_RECORDS[i].recordId === recordId) return PENDING_RECORDS[i];
+  return null;
+}
+// ผลตอบ noteUpdate/pickupFollow ⇒ อัปเดตแถวใน PENDING_RECORDS + แคชรายชื่ออื่น (คีย์ที่คืนมาเท่านั้น) แล้วคำนวณธง pending ใหม่
+function pendingApplyResp_(recordId, resp) {
+  var src = (resp && resp.record) ? resp.record : resp;
+  var keys = ['deliveryMethod', 'pickupDate', 'pelvicMethod', 'labTrack', 'receivedDate', 'sentDate', 'pickupCalls', 'noShow'];
+  var lists = [PENDING_RECORDS, LAST_CU_RECORDS, LAST_TODAY_RECORDS, CU_CACHE.records || []];
+  lists.forEach(function (list) {
+    (list || []).forEach(function (rec) {
+      if (!rec || rec.recordId !== recordId) return;
+      keys.forEach(function (k) { if (src && Object.prototype.hasOwnProperty.call(src, k)) rec[k] = src[k]; });
+    });
+  });
+  var rec = pendingFindRec_(recordId);
+  if (rec && rec.pending && src && Object.prototype.hasOwnProperty.call(src, 'deliveryMethod')) {
+    var dm = rec.deliveryMethod || '';
+    rec.pending.checkupExport = SEND_OUT_METHODS.indexOf(dm) !== -1 && !rec.sentDate;
+    rec.pending.checkupPickup = PICKUP_METHODS.indexOf(dm) !== -1 && !rec.receivedDate;
+    if (!rec.pending.checkupExport && !rec.pending.checkupPickup && !rec.pending.pelvicExport && !rec.pending.labExport) {
+      PENDING_RECORDS = PENDING_RECORDS.filter(function (r) { return r.recordId !== recordId; });
+    }
+  }
+}
+function pendingNoteBase_(rec) {
+  var doctorName = rec.doctorName || '';
+  var p = {
+    staffKey: STATE.staffKey, staffName: STATE.staffName, recordId: rec.recordId,
+    doctorName: doctorName, doctorNameBefore: doctorName
+  };
+  // รอบ 169 (ผู้ตรวจ MAJOR 1): ห้ามส่งคีย์ consult/consultNote/consultCount — หน้า 📮 เปิดค้างทั้งวัน ค่าในแคชเก่า ⇒ เซิร์ฟเวอร์ไม่แตะเมื่อไม่มีคีย์
+  return p;
+}
+function pendingSaveChannel_(key, newMethod, pickupDate, selEl, prev) {
+  var kind = PENDING_KIND;
+  var labId = '';
+  var recordId = key;
+  if (kind === 'lab') { var ix = key.indexOf('|'); recordId = key.slice(0, ix); labId = key.slice(ix + 1); }
+  var rec = pendingFindRec_(recordId);
+  function revert() { if (selEl) selEl.value = prev; }
+  if (!rec) { revert(); return; }
+  if (!STATE.staffName) { showToast('กรุณาเลือกชื่อผู้บันทึกก่อน'); revert(); return; }
+  var payload = pendingNoteBase_(rec);
+  if (kind === 'lab') {
+    var before = labTrackOfRec_(rec);
+    payload.labTrackBefore = before;
+    payload.labTrack = before.map(function (it) {
+      var o = { id: it.id, method: it.method, sentDate: it.sentDate };
+      if (it.text !== undefined) o.text = it.text;
+      if (it.id === labId) o.method = newMethod;
+      return o;
+    });
+  } else if (kind === 'pelvic') {
+    payload.pelvicMethod = newMethod;
+  } else {
+    payload.deliveryMethod = newMethod;
+    if (newMethod === DELIVERY_PICKUP_APPOINTMENT) {
+      var closed = pickupClosedReason(pickupDate);
+      if (closed) { showToast(closed); revert(); return; }
+      payload.pickupDate = pickupDate;
+    }
+  }
+  return apiCall('noteUpdate', payload).then(function (resp) {
+    if (resp && resp.status === 'ok') {
+      pendingApplyResp_(recordId, resp);
+      delete PENDING_SELECTED[key]; // รอบ 169 (ผู้ตรวจ m4): ติ๊กของแถวอื่นคงไว้ (แถวที่ย้ายแท็บถูกตัดเองใน renderPendingTable)
+      renderPendingTable(); // แถวย้ายแท็บตามช่องทางใหม่ · ตัวเลขบนแท็บ/chip อัปเดต
+    } else {
+      showToast('บันทึกช่องทางไม่สำเร็จ' + ((resp && resp.message) ? (' — ' + String(resp.message)) : ''));
+      revert();
+    }
+  });
+}
+function bindPendingChannelEdits_(wrap) {
+  wrap.querySelectorAll('.pending-method-sel').forEach(function (sel) {
+    sel.addEventListener('change', function () {
+      var key = sel.getAttribute('data-pending-sel');
+      var prev = sel.getAttribute('data-prev') || '';
+      var v = sel.value;
+      if (v === DELIVERY_PICKUP_APPOINTMENT && PENDING_KIND !== 'lab' && PENDING_KIND !== 'pelvic') {
+        // นัดรับวันที่ ⇒ ต้องเลือกวันก่อน (บันทึกเมื่อเลือกวันแล้วเท่านั้น)
+        var row = sel.closest('td');
+        var dateRow = row ? row.querySelector('.pending-pickupdate-row') : null;
+        if (!dateRow && row) {
+          dateRow = document.createElement('div');
+          dateRow.className = 'pending-pickupdate-row no-print';
+          dateRow.innerHTML = '<input type="date" class="pending-pickupdate" data-pending-pickupdate="' + escHtml(key) + '" value="" aria-label="วันนัดรับ">';
+          row.appendChild(dateRow);
+          bindPendingPickupDate_(dateRow.querySelector('input'), sel, prev);
+          if (typeof thdEnhanceAll === 'function') thdEnhanceAll(row);
+        }
+        return;
+      }
+      pendingSaveChannel_(key, v, '', sel, prev);
+    });
+  });
+  wrap.querySelectorAll('.pending-pickupdate').forEach(function (inp) {
+    var key = inp.getAttribute('data-pending-pickupdate');
+    var sel = wrap.querySelector('.pending-method-sel[data-pending-sel="' + key.replace(/"/g, '') + '"]');
+    bindPendingPickupDate_(inp, sel, sel ? (sel.getAttribute('data-prev') || '') : '');
+  });
+}
+function bindPendingPickupDate_(inp, sel, prev) {
+  if (!inp) return;
+  inp.addEventListener('change', function () {
+    if (!inp.value) return;
+    pendingSaveChannel_(inp.getAttribute('data-pending-pickupdate'), DELIVERY_PICKUP_APPOINTMENT, inp.value, sel, prev);
+  });
+}
+
+// ===================== รอบ 164 — 📞 โทรแจ้ง / ไม่มารับ (แท็บรอรับ / นัดรับ · ไม่มีกล่องยืนยัน) =====================
+function pendingFollowCellHtml_(rec) {
+  var calls = Array.isArray(rec.pickupCalls) ? rec.pickupCalls : [];
+  var id = escHtml(rec.recordId);
+  var h = '<button type="button" class="btn small pending-follow-btn no-print" data-pending-call="' + id + '">📞 โทรแจ้ง</button>';
+  if (calls.length) {
+    h += '<div class="pending-call-list">📞 ' + calls.map(function (c, i) {
+      return escHtml(formatThaiDateShort(c.date)) + (c.staff ? ' (' + escHtml(c.staff) + ')' : '') +
+        ' <button type="button" class="pending-call-del no-print" data-pending-calldel="' + id + '" data-idx="' + i + '" data-date="' + escHtml(c.date || '') + '" data-staff="' + escHtml(c.staff || '') + '" aria-label="ลบวันที่โทร">✕</button>';
+    }).join(' · ') + ' (' + calls.length + ' ครั้ง)</div>';
+  }
+  h += '<div><button type="button" class="btn small secondary pending-follow-btn no-print" data-pending-noshow="' + id + '" data-op="' + (rec.noShow ? 'noShowClear' : 'noShow') + '">' +
+    (rec.noShow ? 'ยกเลิกไม่มารับ' : 'ไม่มารับ') + '</button></div>';
+  return h;
+}
+var PENDING_FOLLOW_BUSY_ = {}; // รอบ 164 (ผู้ตรวจ m2): recordId ที่กำลังยิง pickupFollow ⇒ กดซ้ำไม่ยิง (กันแตะสองครั้งลบ/เพิ่มวันที่โทรสองรายการ)
+function pendingFollowSend_(recordId, op, index, seen) {
+  if (!STATE.staffName) { showToast('กรุณาเลือกชื่อผู้บันทึกก่อน'); return; }
+  if (PENDING_FOLLOW_BUSY_[recordId]) return;
+  PENDING_FOLLOW_BUSY_[recordId] = true;
+  var p = { staffKey: STATE.staffKey, staffName: STATE.staffName, recordId: recordId, op: op };
+  if (op === 'callDelete') {
+    p.index = index;
+    // ผู้ตรวจ M1: ส่งวันที่ + ผู้โทรที่หน้าเห็นไปด้วย ให้เซิร์ฟเวอร์เช็คว่ายังเป็นรายการเดียวกัน
+    p.date = String((seen && seen.date) || '');
+    p.staff = String((seen && seen.staff) || '');
+  }
+  return apiCall('pickupFollow', p).then(function (resp) {
+    delete PENDING_FOLLOW_BUSY_[recordId];
+    if (resp && resp.status === 'ok' && resp.record) {
+      pendingApplyResp_(recordId, resp);
+      renderPendingTable();
+    } else {
+      showToast('บันทึกไม่สำเร็จ' + ((resp && resp.message) ? (' — ' + String(resp.message)) : ''));
+    }
+  });
+}
+function bindPendingFollow_(wrap) {
+  wrap.querySelectorAll('[data-pending-call]').forEach(function (b) {
+    b.addEventListener('click', function () { pendingFollowSend_(b.getAttribute('data-pending-call'), 'call'); });
+  });
+  wrap.querySelectorAll('[data-pending-calldel]').forEach(function (b) {
+    b.addEventListener('click', function () { pendingFollowSend_(b.getAttribute('data-pending-calldel'), 'callDelete', Number(b.getAttribute('data-idx')),
+      { date: b.getAttribute('data-date') || '', staff: b.getAttribute('data-staff') || '' }); });
+  });
+  wrap.querySelectorAll('[data-pending-noshow]').forEach(function (b) {
+    b.addEventListener('click', function () { pendingFollowSend_(b.getAttribute('data-pending-noshow'), b.getAttribute('data-op')); });
+  });
+}
+
 function renderPendingTable() {
   var wrap = qs('pendingTableWrap');
   if (!wrap) return;
@@ -17103,15 +17503,14 @@ function renderPendingTable() {
   var html = '<div class="scroll-x"><table class="report-table"><thead><tr>' +
     '<th><input type="checkbox" id="pendingSelectAll" class="no-print"></th>' +
     '<th>วันที่มาตรวจ</th><th>คิว</th><th>HN</th><th class="pending-name">ชื่อ-สกุล</th>' +
-    (PENDING_KIND === 'lab' ? '<th>Lab</th>' : '<th>โปรแกรม</th>') + '<th>ช่องทาง</th>' +
+    (PENDING_KIND === 'lab' ? '<th>Lab</th>' : '<th>โปรแกรม</th>') +
+    (PENDING_KIND === 'pelvic' ? '<th>การตรวจ</th><th>ช่องทางการส่ง</th>' : '<th>ช่องทาง</th>') + // รอบ 172: แท็บมะเร็งปากมดลูกแยกคอลัมน์ การตรวจ / ช่องทางการส่ง
+    (PENDING_KIND === 'pickup' ? '<th>โทรแจ้ง / ไม่มารับ</th>' : '') +
     '</tr></thead><tbody>';
   rows.forEach(function (rec) {
     var isLabTab = (PENDING_KIND === 'lab');
-    var channel = isLabTab
-      ? (rec._labMethod ? escHtml(shortDeliveryLabel(rec._labMethod)) : 'ยังไม่ระบุช่องทาง')
-      : (PENDING_KIND === 'pelvic')
-      ? (escHtml(pelvicTypeLabel(rec)) + ' · ' + (rec.pelvicMethod ? escHtml(shortDeliveryLabel(rec.pelvicMethod)) : 'ยังไม่ระบุช่องทาง'))
-      : escHtml(shortDeliveryLabel(rec.deliveryMethod, rec.pickupDate));
+    // รอบ 169: ช่องทางเป็นช่องเลือก (select) ต่อแถว (บันทึกทันที) — ทุกแท็บยกเว้น "ส่งออกแล้ว" (ซึ่งมีตารางของตัวเอง)
+    var channel = pendingChannelCellHtml_(rec, PENDING_KIND);
     var rowKey = pendingRowKey_(rec);
     var checked = PENDING_SELECTED[rowKey] ? ' checked' : '';
     var fullName = (rec.patientPrefix ? (String(rec.patientPrefix).trim() + ' ') : '') + (rec.patientName || '');
@@ -17130,11 +17529,15 @@ function renderPendingTable() {
       '<td>' + escHtml(rec.patientHn || '') + '</td>' +
       '<td class="pending-name">' + nameCell + '</td>' +
       '<td>' + (isLabTab ? escHtml(labTrackLabel_({ id: rec._labId, text: rec._labText })) : escHtml(rec.program ? programLabelForPrint(rec.program) : 'ใบรับรองแพทย์มี Lab')) + '</td>' + // รอบ 123 (W9): แถวไม่มีโปรแกรม = ใบรับรองแพทย์มี Lab
+      (PENDING_KIND === 'pelvic' ? ('<td>' + escHtml(pelvicTypeLabel(rec)) + '</td>') : '') + // รอบ 172
       '<td>' + channel + '</td>' +
+      (PENDING_KIND === 'pickup' ? ('<td>' + pendingFollowCellHtml_(rec) + '</td>') : '') +
       '</tr>';
   });
   html += '</tbody></table></div>';
   wrap.innerHTML = html;
+  bindPendingChannelEdits_(wrap); // รอบ 169
+  bindPendingFollow_(wrap); // รอบ 164
 
   wrap.querySelectorAll('.pending-row-chk').forEach(function (chk) {
     chk.addEventListener('change', function () {
@@ -20845,7 +21248,7 @@ function showScreen(name) {
 
   if (name === 'today') { resetTodayQGroup_(); todayViewCheckDayRollover_(); loadTodayScreen_(); if (typeof qcOnViewChange_ === 'function') qcOnViewChange_(); } // รอบ 74: คงวันที่ที่เลือกไว้เดิมเมื่อออกแล้วกลับมา (TODAY_VIEW_DATE ไม่ถูกรีเซ็ต) · รอบ 91: แผงปิดยอดคิว M (ถ้าเปิดค้าง) โหลดใหม่
   if (name === 'report' && typeof resetReportDayGroup_ === 'function') resetReportDayGroup_(); // รอบ 120 (R3): เปิดหน้ารายงานเริ่มที่ "ทั้งหมด" เสมอ
-  if (name === 'checkupTable') { ensureCuDateDefault(); loadCheckupTable('list'); } // รอบ 8 (B7)
+  if (name === 'checkupTable') { ensureCuDateDefault(); if (CU_OPEN_GYN_) { CU_OPEN_GYN_ = false; openGynView_(); } else loadCheckupTable('list'); } // รอบ 8 (B7) · รอบ 173: ปุ่ม 🌸 เปิดมุมมองนรีเวชตรง ๆ
   if (name === 'pending') { ensurePendingDateDefault(); loadPending(); } // รอบ 28 (W8)
   if (name === 'medCertList' && typeof mcOnShow_ === 'function') mcOnShow_(); // รอบ 163
   if (name === 'appt' && typeof apptOnShow_ === 'function') apptOnShow_(); // รอบ 87 (D10) · รอบ 88: + เลือกวัน + โหลดรายชื่อของวันที่เลือก
@@ -20860,6 +21263,7 @@ function showScreen(name) {
   // รอบ 62 (เจ้าของ 2026-10-07): ปุ่มเลื่อนขึ้นสุด/ลงสุด โชว์เฉพาะหน้ารายชื่อตรวจสุขภาพ
   var cuNav = qs('cuScrollNav');
   if (cuNav) cuNav.hidden = (name !== 'checkupTable');
+  if (typeof syncCuNavActive_ === 'function') syncCuNavActive_(); // รอบ 173
   if (typeof window.scrollTo === 'function') window.scrollTo(0, 0);
   // แก้ 2026-09-30: เปลี่ยนจอแล้ว #panelTotals อาจแสดง/ซ่อนต่างไปจากเดิม (อยู่ใน outerMap ตัวที่ถูกเปลี่ยน display)
   // ⇒ ต้องคำนวณตำแหน่งแผงคิวบันทึกใหม่เสมอ ไม่พึ่ง event scroll จาก window.scrollTo() ข้างบนอย่างเดียว (ไม่ยิงถ้า
@@ -21702,6 +22106,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // รอบ 9 (ก้อน B, B1) — แถบลิงก์บนสุดแทนที่การ์ดเมนูเดิม (ตัวดัก click แบบเดิม แค่เปลี่ยนคลาสเป้าหมาย)
   document.querySelectorAll('.nav-link[data-target]').forEach(function (b) {
+    if (b.getAttribute('data-target') === 'gyn') { b.addEventListener('click', openGynFromNav_); return; } // รอบ 173
     b.addEventListener('click', function () { showScreen(b.getAttribute('data-target')); });
   });
   document.querySelectorAll('[data-back-menu]').forEach(function (b) {
@@ -21762,11 +22167,10 @@ document.addEventListener('DOMContentLoaded', function () {
   // เจ้าของสั่ง 2026-09-15: "แบบตาราง/แบบการ์ด กดดูได้เลย แยกอิสระจากกัน" ⇒ ผ่าน showCuView() ทั้งคู่
   // (โหลดเองถ้ายังไม่มีข้อมูลของวันนี้ / สลับเฉย ๆ ถ้ามีแล้ว) — ส่วน "ดูรายชื่อ" เป็นปุ่ม "โหลด/รีเฟรช" ยิงใหม่เสมอ ไม่ใช้แคช
   qs('btnCuLoad').addEventListener('click', function () { loadCheckupTable('list'); }); // รอบ 8 (B7)
-  qs('btnCuViewGyn').addEventListener('click', openGynView_); // รอบ 119ช (G1)
   if (typeof mcInit_ === 'function') mcInit_(); // รอบ 163: ผูกหน้า 📄 รายชื่อใบรับรองแพทย์
   if (typeof gynDueInit_ === 'function') gynDueInit_(); // รอบ 158: ฟัง HN/ชื่อ + ปุ่มของแถบนัดตรวจภายใน
   // รอบ 119ช: เปลี่ยนวันระหว่างอยู่มุมมองรายชื่อส่งนรีเวช ⇒ โหลดใหม่ (มุมมองอื่นยังต้องกด "ดูรายชื่อ" เหมือนเดิม)
-  qs('cuDate').addEventListener('change', function () { if (CU_VIEW === 'gyn') loadGynList(); if (typeof qcaOnContextChange_ === 'function') qcaOnContextChange_(); }); // รอบ 142: จุดจำหน่าย ⇒ แถบเตือนแสดงเฉพาะตอนดูวันนี้
+  qs('cuDate').addEventListener('change', function () { onCuDateChanged_(); if (typeof qcaOnContextChange_ === 'function') qcaOnContextChange_(); }); // รอบ 142: จุดจำหน่าย ⇒ แถบเตือนแสดงเฉพาะตอนดูวันนี้
   setCuView('table');
   qs('btnCuPrint').addEventListener('click', function () { cuPrintAs_('sign'); }); // รอบ 65: ลดฟอนต์ชื่อยาวก่อนพิมพ์ (afterprint คืนค่า) · รอบ 103: ใบเซ็นรับผลตรวจ
   qs('btnCuPrintData').addEventListener('click', function () { cuPrintAs_('data'); }); // รอบ 103: รายชื่อเก็บข้อมูล
@@ -21784,6 +22188,9 @@ document.addEventListener('DOMContentLoaded', function () {
   // รอบ 23 (2026-09-21): ตัวกรอง "ยังไม่รับผล" — re-render จาก LAST_CU_RECORDS เหมือนช่องค้นหาข้างบน ไม่ยิง API ใหม่
   var cuUnreceivedEl = qs('cuUnreceivedOnly');
   if (cuUnreceivedEl) cuUnreceivedEl.addEventListener('change', rerenderCuViews);
+  bindCuWarnBar_(); // รอบ 171
+  var cuPelvicOnlyEl = qs('cuPelvicOnly'); // รอบ 168
+  if (cuPelvicOnlyEl) cuPelvicOnlyEl.addEventListener('change', rerenderCuViews);
   // รอบ 31B ข้อ 3: ลิงก์ "ล้างการค้นหา" ในแถบ hint ตอนผลค้นหาเหลือคนเดียว (#cuHnHint ไม่ถูกแทนที่ทั้งก้อนตอน render
   // ใหม่ — ผูก listener แบบ delegate ที่ตัว element เองครั้งเดียวพอ)
   var cuHnHintEl = qs('cuHnHint');
