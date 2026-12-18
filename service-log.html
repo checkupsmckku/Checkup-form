@@ -12519,7 +12519,14 @@ function cuChannelLabel_(rec) {
   return shortDeliveryLabel(rec && rec.deliveryMethod, rec && rec.pickupDate);
 }
 // รอบ 118 (เจ้าของ 2026-11-09): เฉพาะใบพิมพ์ "รายชื่อเก็บข้อมูล" (โหมด data) — เคสช่องทาง "รอรับ" ที่กดรับผลแล้ว แสดง "รอรับ(รับผลแล้ว)" · โหมดจอ/ใบเซ็นรับใช้ cuChannelLabel_ ตามเดิม
+var CU_OPDCARD_PRINT_TEXT_ = 'ไม่พบ OPD card'; // รอบ 178 (เจ้าของ 2026-12-18)
+function cuWithOpdCard_(label, rec) {
+  return (rec && rec.noOpdCard === true) ? (label + ' · ' + CU_OPDCARD_PRINT_TEXT_) : label;
+}
 function cuPrintChannelLabel_(rec) {
+  return cuWithOpdCard_(cuPrintChannelLabelBase_(rec), rec);
+}
+function cuPrintChannelLabelBase_(rec) {
   var method = (rec && isPelvicOnlyProgram_(rec.program)) ? rec.pelvicMethod : (rec && rec.deliveryMethod);
   if (rec && rec.receivedDate && method === 'รอรับด้วยตนเอง') return 'รอรับ(รับผลแล้ว)';
   return cuChannelLabel_(rec);
@@ -12701,11 +12708,13 @@ function recordHasPendingResults(rec) {
   return st !== null && st !== 'delivered'; // รอบ 117: null (ตรวจภายในอย่างเดียว) ไม่ถือว่าค้างผลตรวจสุขภาพ
 }
 function cuUnreceivedOnly() {
+  if (CU_PRINT_MODE) return false; // รอบ 178 (เจ้าของ 2026-12-18): ใบพิมพ์ = ทั้งวันเสมอ ไม่ตามตัวกรอง
   var el = qs('cuUnreceivedOnly');
   return !!(el && el.checked);
 }
-// รอบ 168: ตัวกรอง "แสดงเฉพาะเคสตรวจภายใน" — เหมือน cuUnreceivedOnly (ไม่ขึ้นกับ CU_PRINT_MODE)
+// รอบ 168: ตัวกรอง "แสดงเฉพาะเคสตรวจภายใน" — เหมือน cuUnreceivedOnly · รอบ 178: ใบพิมพ์ไม่ตามตัวกรอง
 function cuPelvicOnly() {
+  if (CU_PRINT_MODE) return false;
   var el = qs('cuPelvicOnly');
   return !!(el && el.checked);
 }
@@ -12735,12 +12744,15 @@ var CU_WARN_KINDS_ = [
   { id: 'checkup', label: 'ไม่มีช่องทางผลตรวจสุขภาพ', badge: 'ไม่มีช่องทางผลตรวจสุขภาพ' },
   { id: 'pelvic', label: 'ไม่มีช่องทางผลตรวจภายใน', badge: 'ไม่มีช่องทางผลตรวจภายใน' },
   { id: 'pickup', label: 'รอรับยังไม่ลงรับ', badge: 'รอรับยังไม่ลงรับ' },
-  { id: 'doctor', label: 'ไม่มีชื่อแพทย์', badge: 'ไม่มีชื่อแพทย์' }
+  { id: 'doctor', label: 'ไม่มีชื่อแพทย์', badge: 'ไม่มีชื่อแพทย์' },
+  { id: 'opdcard', label: 'ไม่พบ OPD card', badge: '' } // รอบ 178: ป้ายแถวว่าง (แถวมีป้าย ไม่พบ OPD การ์ด ของรอบ 157 อยู่แล้ว)
 ];
 var CU_WARN_FILTER = ''; // '' = ไม่กรอง · ไม่เก็บข้ามเซสชัน
 function cuWarnKindsOf_(rec) {
   var out = [];
-  if (!rec || rec.status === 'ยกเลิก' || isPelvicOnlyProgram_(rec.program)) return out;
+  if (!rec || rec.status === 'ยกเลิก') return out;
+  if (rec.noOpdCard === true) out.push('opdcard'); // รอบ 178: นับก่อนด่าน pelvicsun (แต่แถบรับ rows จาก checkupTableRows ซึ่งไม่มี pelvicsun อยู่แล้ว)
+  if (isPelvicOnlyProgram_(rec.program)) return out;
   if (rec.program && !rec.deliveryMethod) out.push('checkup');
   if (isPelvicChosen_(rec.pelvic) && !rec.pelvicMethod) out.push('pelvic');
   if (PICKUP_METHODS.indexOf(rec.deliveryMethod) !== -1 && !rec.receivedDate && !rec.noShow) out.push('pickup');
@@ -12749,7 +12761,7 @@ function cuWarnKindsOf_(rec) {
 }
 function cuWarnBadgeHtml_(rec) {
   if (CU_PRINT_MODE !== '') return '';
-  var kinds = cuWarnKindsOf_(rec);
+  var kinds = cuWarnKindsOf_(rec).filter(function (id) { return id !== 'opdcard'; }); // รอบ 178
   if (!kinds.length) return '';
   var txt = CU_WARN_KINDS_.filter(function (k) { return kinds.indexOf(k.id) !== -1; }).map(function (k) { return k.badge; }).join(' · ');
   return '<span class="cu-warn-badge no-print" data-cu-warn-badge="' + escHtml(kinds.join(',')) + '" data-badge-text="' + escHtml(txt) + '"></span>';
@@ -12793,7 +12805,7 @@ function renderCuWarnBar_(rows, dateStr) {
     var rec = null;
     (rows || []).forEach(function (r) { if (r.recordId === rid) rec = r; });
     var html = rec ? cuWarnBadgeHtml_(rec) : '';
-    var nowKinds = rec ? cuWarnKindsOf_(rec).join(',') : '';
+    var nowKinds = rec ? cuWarnKindsOf_(rec).filter(function (id) { return id !== 'opdcard'; }).join(',') : ''; // รอบ 178: ตรงกับ cuWarnBadgeHtml_
     if ((old ? old.getAttribute('data-cu-warn-badge') : '') === nowKinds) return; // ไม่เปลี่ยน ⇒ ไม่แตะ DOM (กันเลย์เอาต์ขยับระหว่างผู้ใช้กำลังคลิก)
     if (old) old.parentNode.removeChild(old);
     if (html) {
@@ -13564,15 +13576,17 @@ function checkupDoctorCounts(rows) {
   var UNSPECIFIED = 'ไม่ระบุชื่อแพทย์';
   var rawNames = (rows || []).map(function (rec) { return (rec && rec.doctorName) || ''; });
   var nameMap = groupDoctorNames(rawNames);
+  var noDoc = {}; // รอบ 178: เคสติ๊ก ไม่ได้พบแพทย์ ต่อชื่อ (นับรวมใน counts ด้วย)
   var counts = {}; // key = ชื่อหลังยุบช่องว่างซ้อน — ⚠ ตัวพิมพ์ใหญ่/เล็กต่างกันถือเป็นคนละกลุ่ม (ไม่เดาแทนเจ้าหน้าที่)
   (rows || []).forEach(function (rec) {
     var raw = String((rec && rec.doctorName) || '').trim().replace(/\s+/g, ' ');
     var name = raw ? (nameMap[raw] || raw) : UNSPECIFIED;
     counts[name] = (counts[name] || 0) + 1;
+    if (rec && rec.noDoctor === true) noDoc[name] = (noDoc[name] || 0) + 1;
   });
   var list = [];
   for (var name in counts) {
-    if (Object.prototype.hasOwnProperty.call(counts, name)) list.push({ name: name, count: counts[name] });
+    if (Object.prototype.hasOwnProperty.call(counts, name)) { var it_ = { name: name, count: counts[name] }; if (noDoc[name]) it_.noDoctor = noDoc[name]; list.push(it_); } // รอบ 178: คีย์ noDoctor เฉพาะเมื่อ > 0 (รูปทรงเดิม)
   }
   list.sort(function (a, b) {
     // กลุ่มตกค้าง 'ไม่ระบุชื่อแพทย์' ต้องท้ายสุดเสมอ — เช็คก่อนเทียบจำนวน/ชื่อทุกครั้ง
@@ -13643,7 +13657,7 @@ function cuWideFootHtml_(rows, cancelledCount) {
   var head = 'รวมทั้งหมด ' + rows.length + ' เคส · Consult ' + checkupConsultTotalCount(rows) + ' ครั้ง';
   if (cancelledCount > 0) head += ' · ยกเลิก ' + cancelledCount + ' คิว';
   var docs = checkupDoctorCounts(rows).map(function (d) {
-    return '<span class="cu-foot-name">' + escHtml(d.name) + '</span><span class="cu-foot-n">' + d.count + ' เคส</span>';
+    return '<span class="cu-foot-name">' + escHtml(d.name) + '</span><span class="cu-foot-n">' + d.count + ' เคส' + (d.noDoctor ? ' (ไม่พบแพทย์ ' + d.noDoctor + ' เคส)' : '') + '</span>'; // รอบ 178
   }).join('');
   var missQ = cuMissingDoctorLabels_(rows); // รอบ 171 (W4): บอกด้วยว่าคิวไหนไม่ระบุแพทย์ (พิมพ์ลงกระดาษ)
   if (missQ.length) docs += '<span class="cu-foot-q">ไม่ระบุชื่อแพทย์ ' + missQ.length + ' ราย (' + missQ.map(escHtml).join(', ') + ')</span>';
@@ -13744,7 +13758,7 @@ function renderCheckupTable(records, dateStr) {
       '<td>' + escHtml(programLabelForPrint(rec.program)) + '</td>' +
       '<td class="cu-col-amt">' + money(amt) + '</td>' +
       '<td>' + (pelvicTested ? escHtml(pelvicTypeLabel(rec)) : '-') + '</td>' +
-      '<td>' + escHtml(cuChannelLabel_(rec)) + '</td>' +
+      '<td>' + escHtml(CU_PRINT_MODE === '' ? cuChannelLabel_(rec) : cuWithOpdCard_(cuChannelLabel_(rec), rec)) + '</td>' + // รอบ 178: ใบเซ็นรับต่อท้าย OPD card (บนจอมีป้ายแล้ว)
       (cuWide ? ('<td class="cu-doctor-cell">' + escHtml(cuDoctorCellText_(rec)) + '</td><td class="cu-consult-cell">' + escHtml(cuConsultCellText_(rec)) + '</td>') : '') +
       '<td class="cu-sig-cell">' + sigCell + '</td>' +
       '</tr>';
