@@ -1424,6 +1424,7 @@
     background: #FFF3E0; border: 2px solid #F57C00; color: #8A4B00; border-radius: 10px; padding: 10px 14px; font-weight: 700;
   }
   .pre-mode-bar[hidden] { display: none; }
+  .pre-medcert-hide { display: none !important; } /* รอบ 176 (W5): แก้นัดใบรับรองแพทย์ ⇒ ซ่อนโปรแกรม/เพศ/ตรวจภายใน (ตั้ง/ถอดโดย applyPreMode_) */
   /* รอบ 119: โหมดบันทึกย้อนหลัง — สีต่างจากล่วงหน้า (ส้ม) ให้มองออกทันทีว่าไม่ใช่วันนี้ */
   .rec-backdate-tag { display: inline-block; margin: 0 6px; padding: 2px 8px; border-radius: 999px; background: #FDECEC; color: #8E1B1B; border: 1px solid #C62828; font-size: 13px; font-weight: 700; }
   .pre-mode-bar.backdate { background: #FDECEC; border-color: #C62828; color: #8E1B1B; }
@@ -2034,7 +2035,7 @@
 
                 <!-- ก้อน A (2026-09-21, เจ้าของสั่ง): ย้ายเพศมาจาก #svcCheckup — เพศเป็นของ "คน" ไม่ใช่ของบริการตรวจสุขภาพ
                      ห้ามเปลี่ยน id/name/value — ย้ายตำแหน่ง DOM อย่างเดียว (ยังอยู่นอก checkupLockWrap เสมอ ไม่ถูกล็อกตาม HN/ชื่อ) -->
-                <label class="field-label">เพศ</label>
+                <label class="field-label" id="genderLabel">เพศ</label>
                 <div class="row" id="genderButtons">
                   <label class="opt-btn"><input type="radio" name="gender" value="male"> ชาย</label>
                   <label class="opt-btn"><input type="radio" name="gender" value="female"> หญิง</label>
@@ -3317,6 +3318,7 @@ var STATE = {
   // รอบ 81 (W1/W5): preEditId = preId ของรายการรอมาที่กำลังแก้ในฟอร์มบันทึก ('' = ไม่ได้แก้) · preEditName = ชื่อที่โชว์บนแถบส้ม ·
   // preModeApplied = applyPreMode_() ทำงานในโหมดล่วงหน้าอยู่ไหม (ตรวจจับ "เปลี่ยนสถานะ") · serviceDateDay = วันที่ที่ใช้ตั้งขอบเขต #serviceDate ล่าสุด (ตรวจข้ามวัน)
   preEditId: '',
+  preEditKind: '', // รอบ 176 (W5): ชนิดของรายการรอมาที่กำลังแก้ — 'medcert' (นัดใบรับรองแพทย์ · แก้ได้แค่ คำนำหน้า/ชื่อ/HN/วันนัด) · '' = ตรวจสุขภาพ
   preEditProgram: '', // รอบ 124 (M1): โปรแกรมเดิมของรายการรอมาที่กำลังแก้ — ถ้าเป็น pelvicsun (แถวลงล่วงหน้าเก่า) ปุ่ม/ด่าน G7 ยอมให้แก้ต่อ
   preEditName: '',
   preModeApplied: false,
@@ -3864,6 +3866,7 @@ function draftQueuePrefix() {
   if (isCheckupOn()) return 'C';
   if (isMedOn()) return 'M';
   if (typeof medLabPelvicChosen_ === 'function' && medLabPelvicChosen_()) return 'M'; // รอบ 123 (W5): เลือกตรวจมะเร็งปากมดลูกในแผง Lab ก็เป็นแถวกลุ่มคิว M (ไม่ล้างคิว M เมื่อยอด Lab ยังเป็น 0)
+  if (typeof medLabSoloCheckedId_ === 'function' && medLabSoloCheckedId_() === 'multi' && !currentQueueIsCheckup_()) return 'M'; // รอบ 177: ติ๊ก CT + MMG/U/S Breast (ยอด Lab ว่างให้กรอกเอง) ยังเป็นแถวกลุ่มคิว M — ไม่ล้างคิว M ที่กรอกไว้
   if (isMedLabSpecialOn()) return 'M'; // รอบ 91: ติ๊ก EKG/ตรวจสายตา/ตาบอดสี อย่างเดียวก็เป็นแถวกลุ่มคิว M (บังคับคิว M) — ไม่ให้ syncQueuePrefix ล้างคิว M ที่ใส่ไว้ก่อนติ๊ก
   if (isVaccineOn()) return 'V';
   return 'C';
@@ -4037,7 +4040,10 @@ function buildSpMirrorInto_(wrapId, cbPfx, rowPfx, skipIds) {
   var wrap = qs(wrapId);
   if (!wrap) return;
   wrap.innerHTML = '';
-  spDisplayOrder_(SP_BOARD_ITEMS).forEach(function (item) {
+  var mirrorItems = spDisplayOrder_(SP_BOARD_ITEMS);
+  // รอบ 177 (C1): เงา CT Low dose เฉพาะแผงใบรับรองแพทย์มี Lab (ต่อท้ายรายการเดิม) · ไม่เพิ่มใน SP_BOARD_ITEMS (CT ห้ามโผล่กระดาน 📣) · แผงต่างประเทศไม่มี
+  if (wrapId === 'medLabSpMirror') mirrorItems = mirrorItems.concat([{ id: 'ct_lowdose', name: 'CT Low dose' }]);
+  mirrorItems.forEach(function (item) {
     if ((skipIds || []).indexOf(item.id) !== -1) return;
     var row = document.createElement('label');
     row.className = 'check-row';
@@ -4090,7 +4096,7 @@ function syncAbroadSpMirror_() {
 function syncMedLabSpMirror_() {
   if (typeof SP_BOARD_ITEMS === 'undefined') return;
   SP_MIRROR_SETS_.forEach(function (set) {
-    SP_BOARD_ITEMS.forEach(function (item) {
+    (set[0] === 'medLabSpMirror' ? SP_BOARD_ITEMS.concat([{ id: 'ct_lowdose' }]) : SP_BOARD_ITEMS).forEach(function (item) { // รอบ 177: + เงา CT (เฉพาะแผงมี Lab)
       var m = qs(set[1] + item.id);
       if (!m) return;
       var real = qs('sp_reg_' + item.id);
@@ -4169,7 +4175,8 @@ function onAbroadFreeClick_() {
    ราคาเป็นค่าคงที่ฝั่งเว็บ (ไม่อยู่ในแท็บราคา) · backend รับ medCertLabAmount เป็นตัวเลขอิสระอยู่แล้ว (ไม่แตะ backend) */
 var MEDCERT_LAB_SOLO = [
   { id: 'mmg', label: 'MMG เดี่ยว', price: 3543 }, // 2026-10-08 เจ้าของสั่ง: 3243 → 3543 (U/S Breast แยกบรรทัดล่าง)
-  { id: 'us_breast', label: 'U/S Breast เดี่ยว', price: 1575 } // 2026-10-08 เจ้าของสั่ง: 1275 → 1575
+  { id: 'us_breast', label: 'U/S Breast เดี่ยว', price: 1575 }, // 2026-10-08 เจ้าของสั่ง: 1275 → 1575
+  { id: 'ct_lowdose', label: 'CT Low dose', price: 5830 } // รอบ 177 (เจ้าของสั่ง 2026-12-18): ราคาเซ็ทเหมือน MMG · ไม่อยู่ใน MEDLAB_SPECIAL_IDS (ยังบังคับ HN + ชื่อ)
 ];
 function medLabSoloItem_(id) {
   for (var i = 0; i < MEDCERT_LAB_SOLO.length; i++) if (MEDCERT_LAB_SOLO[i].id === id) return MEDCERT_LAB_SOLO[i];
@@ -4189,12 +4196,14 @@ function setMedLabAmount_(n) {
   amtEl.dispatchEvent(new Event('change', { bubbles: true }));
 }
 // id ของ solo ที่ติ๊กอยู่ตอนนี้ ('' = ไม่มี) — อ่านจาก DOM ตรง ๆ (ด่านสองอย่างบังคับให้ติ๊กได้ทีละตัวอยู่แล้ว)
+// รอบ 177: ติ๊ก solo มากกว่า 1 ตัว (CT + MMG หรือ CT + U/S Breast) ⇒ 'multi' (สถานะคู่ — ระบบไม่ใส่ราคา กรอกเอง) · medLabSoloItem_('multi') = null
 function medLabSoloCheckedId_() {
+  var found = '', n = 0;
   for (var i = 0; i < MEDCERT_LAB_SOLO.length; i++) {
     var cb = qs('sp_reg_' + MEDCERT_LAB_SOLO[i].id);
-    if (cb && cb.checked) return MEDCERT_LAB_SOLO[i].id;
+    if (cb && cb.checked) { if (!found) found = MEDCERT_LAB_SOLO[i].id; n++; }
   }
-  return '';
+  return n > 1 ? 'multi' : found;
 }
 function medLabAmountNow_() {
   var amtEl = qs('medCertLabAmount');
@@ -4228,7 +4237,14 @@ function syncMedLabSoloPrice_(opts) {
   // ข้อ 6: ยอดไม่เท่าค่าที่ระบบใส่แล้ว = คนพิมพ์แก้เอง ⇒ ยอดเป็นของคน ทิ้งธง (ข้อ 3/5 จะไม่แตะ)
   if (auto && amt !== auto) { auto = 0; STATE.medLabAutoAmount = 0; }
   var target = null, toast = '';
-  if (!soloId) {
+  if (soloId === 'multi') {
+    // รอบ 177 (C5): ติ๊กคู่ (CT + MMG/U/S Breast) ⇒ ระบบไม่ใส่ราคา · เข้าสถานะคู่ ⇒ ล้างเฉพาะยอดที่ระบบใส่ไว้ (ยอดที่คนพิมพ์ ไม่แตะ) + เตือนให้กรอกเอง
+    if (seen.solo !== 'multi') {
+      if (auto && amt === auto) target = 0;
+      STATE.medLabAutoAmount = 0;
+      if (!qNow) toast = 'ติ๊ก CT Low dose คู่กับ MMG/U/S Breast — ระบบไม่ใส่ราคาให้ กรุณากรอกยอดใบรับรองแพทย์มี Lab เอง';
+    }
+  } else if (!soloId) {
     // ข้อ 5: ปลดติ๊ก (ไม่มีอีกตัวติ๊กอยู่) ⇒ ยอดเท่าค่าที่ระบบใส่ ⇒ 0 · ไม่เท่า ⇒ ไม่แตะ · ธงล้างเสมอ (ไม่มี solo ติ๊กแล้ว)
     if (seen.solo && auto && amt === auto) target = 0;
     if (seen.solo) STATE.medLabAutoAmount = 0;
@@ -4237,14 +4253,17 @@ function syncMedLabSoloPrice_(opts) {
     if (!seen.q && auto && amt === auto) {
       target = 0;
       STATE.medLabAutoAmount = 0;
-      toast = 'คิว C = เคสตรวจสุขภาพ — ล้างราคา MMG/U/S เดี่ยวออกจากใบรับรองแพทย์มี Lab แล้ว';
+      toast = 'คิว C = เคสตรวจสุขภาพ — ล้างราคา MMG/U/S/CT เดี่ยวออกจากใบรับรองแพทย์มี Lab แล้ว';
     }
   } else {
     var justTicked = !!(opts && opts.ticked === soloId && seen.solo !== soloId);
-    if (justTicked) {
+    if (seen.solo === 'multi') {
+      // รอบ 177: ออกจากสถานะคู่เหลือตัวเดียว ⇒ ยอด 0 ใส่ราคาตัวที่เหลือ · มีค่า ⇒ ไม่แตะ ไม่ toast
+      if (amt === 0) target = item.price;
+    } else if (justTicked) {
       // ข้อ 1: ติ๊กตอนคิวไม่ใช่คิวตรวจสุขภาพ — ยอด 0 ⇒ ใส่ราคา · มีค่า (คนพิมพ์) ⇒ ไม่แตะ + เตือน
       if (amt === 0) target = item.price;
-      else if (amt !== auto) toast = 'ยอดใบรับรองแพทย์มี Lab มีค่าอยู่แล้ว (' + amt + ' บาท) — ตรวจว่ารวมค่า MMG/U/S Breast แล้วหรือยัง';
+      else if (amt !== auto) toast = 'ยอดใบรับรองแพทย์มี Lab มีค่าอยู่แล้ว (' + amt + ' บาท) — ตรวจว่ารวมค่า MMG/U/S Breast/CT Low dose แล้วหรือยัง';
     } else if (seen.q && amt === 0) {
       // ข้อ 4: ติ๊กอยู่ + คิวเปลี่ยนจากคิวตรวจสุขภาพเป็นอย่างอื่น ⇒ ยอด 0 ใส่ให้ · มีค่าไม่แตะ ไม่ toast ซ้ำ
       target = item.price;
@@ -6202,6 +6221,11 @@ function validateForm(ctx) {
     msg = queueDupMessage_(queueDupInfo);
   } else if (!STATE.point || !STATE.staffName) {
     msg = 'เลือกจุดบริการและชื่อผู้บันทึกที่แถบด้านบนก่อน';
+  } else if (preM && isPreEditMedcert_()) {
+    // รอบ 176 (W5/D7): แก้นัดใบรับรองแพทย์ — บังคับแค่ชื่อ-นามสกุล · HN (ถ้ากรอก) ต้องถูกรูปแบบ · ไม่ใช้ด่านโปรแกรม/เพศ/ตรวจภายในของตรวจสุขภาพ
+    if (!ctx.patientName) msg = 'กรุณากรอกชื่อ-นามสกุล';
+    else if (ctx.patientHn && !isValidHn(ctx.patientHn)) msg = 'HN ต้องเป็นตัวอักษรภาษาอังกฤษ 2 ตัว ตามด้วยตัวเลข 4 หลัก (เช่น AB1234)';
+    else if (prefixNameLangMismatch_(qs('patientPrefix').value, qs('patientName').value)) msg = prefixNameLangMismatch_(qs('patientPrefix').value, qs('patientName').value);
   } else if (vaccinePanelHiddenHere_() && /^v/i.test(String(ctx.queue || '').trim()) &&
              !(STATE.editingId && EDIT_MODAL.originalRec && queueDupKey_(EDIT_MODAL.originalRec.queue) === queueDupKey_(ctx.queue))) {
     // รอบ 118 (เจ้าของ 2026-11-09): จุดคีย์ order บันทึกใหม่ด้วยคิว V ไม่ได้ — วัคซีนบันทึกที่จุดนับ vaccine · แถวเก่าที่คิวคงเดิมแก้ได้ (แพตเทิร์นเดียวกับรอบ 101)
@@ -9769,6 +9793,8 @@ function serviceDateValue_() {
   return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : todayStr();
 }
 function isPreEditMode_() { return !STATE.editingId && !!STATE.preEditId; }
+// รอบ 176 (W5): กำลังแก้รายการรอมาที่เป็นนัดใบรับรองแพทย์
+function isPreEditMedcert_() { return !STATE.editingId && !!STATE.preEditId && STATE.preEditKind === 'medcert'; }
 // โหมดล่วงหน้า = ไม่ใช่แก้ไขแถวปกติ และ (กำลังแก้รายการรอมา หรือ วันที่รับบริการ > วันนี้)
 function isPreMode_() {
   if (STATE.editingId) return false;
@@ -9983,13 +10009,19 @@ function applyPreMode_() {
     bar.hidden = !(pre || back);
     if (bar.classList) bar.classList.toggle('backdate', back);
     if (pre && txt) {
-      txt.textContent = edit ? ('✎ แก้ไขรายการลงล่วงหน้า — ' + (STATE.preEditName || ''))
+      txt.textContent = edit ? ((isPreEditMedcert_() ? '✎ แก้ไขนัดใบรับรองแพทย์ — ' : '✎ แก้ไขรายการลงล่วงหน้า — ') + (STATE.preEditName || ''))
         : ('⏳ ลงล่วงหน้า ' + formatThaiDateFull_(serviceDateValue_()));
     } else if (back && txt) {
       txt.textContent = '📝 บันทึกย้อนหลัง ' + formatThaiDateFull_(serviceDateValue_());
     }
     if (cancelBtn) cancelBtn.hidden = !edit;
   }
+  // รอบ 176 (W5): แก้นัดใบรับรองแพทย์ ⇒ ซ่อนแผงตรวจสุขภาพ (โปรแกรม · ตรวจภายใน) + ปุ่มเพศ จริง (display:none) · idempotent
+  var medEdit = !!(pre && edit && isPreEditMedcert_());
+  ['panelCheckup', 'genderLabel', 'genderButtons'].forEach(function (hid) {
+    var he = qs(hid);
+    if (he && he.classList) he.classList.toggle('pre-medcert-hide', medEdit);
+  });
   PRE_DISABLED_PANELS_.forEach(function (id) {
     var p = qs(id);
     if (!p || !p.setAttribute) return;
@@ -10030,6 +10062,10 @@ function onSubmitPre_() {
     pelvic: genderDom === 'female' ? getSelectedPelvic() : 'no',
     checkupAmount: amountNum === null ? 0 : amountNum
   };
+  if (isEdit && isPreEditMedcert_()) { // รอบ 176 (W5/D7): ใบรับรองแพทย์ส่งเฉพาะ คำนำหน้า/ชื่อ/HN (+ เพศจากคำนำหน้า) · ไม่ส่งโปรแกรม/ตรวจภายใน/ยอด
+    delete payload.program; delete payload.pelvic; delete payload.checkupAmount;
+    if (!genderDom) delete payload.gender;
+  }
   if (isEdit) payload.preId = STATE.preEditId;
   PRE_SAVING_ = true;
   qs('formError').hidden = true;
@@ -10068,25 +10104,30 @@ function startPreEdit_(item, opts) {
   if (!formEmpty && !window.confirm('ฟอร์มมีข้อมูลที่กรอกค้างอยู่ จะแทนที่ด้วยรายการลงล่วงหน้านี้หรือไม่?')) return;
   STATE.preEditId = '';
   resetLogForm();
+  STATE.preEditKind = '';
   var f = (item.form && typeof item.form === 'object') ? item.form : {};
-  var prog = String(f.program != null && f.program !== '' ? f.program : (item.program || ''));
+  var isMed = hoKindOf_(item) === 'medcert'; // รอบ 176 (W5): นัดใบรับรองแพทย์ ⇒ ไม่โหลดโปรแกรม/ตรวจภายใน/ยอด
+  var prog = isMed ? '' : String(f.program != null && f.program !== '' ? f.program : (item.program || ''));
   setProgramSet(isSundayProgram_(prog) ? 'sun' : 'week', { silent: true });
   document.querySelectorAll('input[name="program"]').forEach(function (r) { r.checked = !!prog && (r.value === prog); });
   var g = genderFromThai(f.gender || item.gender);
   document.querySelectorAll('input[name="gender"]').forEach(function (r) { r.checked = (r.value === g); });
   setGenderAutoHint(false);
   updatePelvicSection(!!prog, g);
-  var pel = f.pelvic || item.pelvic || 'no';
-  document.querySelectorAll('input[name="pelvic"]').forEach(function (r) { r.checked = (r.value === pel); });
-  var amt = (f.checkupAmount != null) ? f.checkupAmount : item.checkupAmount;
-  qs('checkupAmount').value = String(amt != null ? amt : 0);
-  STATE.lastPricingKey = prog + '|' + g + '|' + (g === 'female' ? pel : 'no'); // ค่าที่โหลดมาถือเป็นผู้ใช้กรอกเอง — กันเติมราคามาตรฐานทับ
+  if (!isMed) {
+    var pel = f.pelvic || item.pelvic || 'no';
+    document.querySelectorAll('input[name="pelvic"]').forEach(function (r) { r.checked = (r.value === pel); });
+    var amt = (f.checkupAmount != null) ? f.checkupAmount : item.checkupAmount;
+    qs('checkupAmount').value = String(amt != null ? amt : 0);
+    STATE.lastPricingKey = prog + '|' + g + '|' + (g === 'female' ? pel : 'no'); // ค่าที่โหลดมาถือเป็นผู้ใช้กรอกเอง — กันเติมราคามาตรฐานทับ
+  }
   qs('patientName').value = f.patientName || item.patientName || '';
   qs('patientHn').value = f.patientHn || item.patientHn || '';
   qs('patientPrefix').value = f.patientPrefix || item.patientPrefix || '';
   syncPrefixButtons();
   updateHnHint();
   STATE.preEditId = item.preId;
+  STATE.preEditKind = isMed ? 'medcert' : '';
   STATE.preEditProgram = prog;
   applyPelvicsunBtn_(); // รอบ 124 (M1): รายการรอมา pelvicsun ⇒ ปุ่มเห็น+ติ๊กค้างไว้
   STATE.preEditName = [qs('patientPrefix').value, qs('patientName').value].filter(function (x) { return String(x || '').trim(); }).join(' ');
@@ -10220,6 +10261,23 @@ function preFindItem_(preId) {
   }
   return null;
 }
+// รอบ 176: ชนิดของแถวนัด — 'medcert' (ใบรับรองแพทย์ · form.kind จากเซิร์ฟเวอร์ หรือ kind ของรายการนำเข้า) · '' = ตรวจสุขภาพ (แถวเดิมทุกแถว)
+function hoKindOf_(x) {
+  var k = x && (x.kind || (x.form && typeof x.form === 'object' ? x.form.kind : ''));
+  return k === 'medcert' ? 'medcert' : '';
+}
+// ป้ายชนิดใบรับรอง: 'ใบรับรองแพทย์' / 'ใบรับรองแพทย์ (Eng)' · ไม่ใช่ใบรับรอง = ''
+function hoKindLabel_(x) {
+  if (hoKindOf_(x) !== 'medcert') return '';
+  var eng = x.medcertEng || (x.form && typeof x.form === 'object' && x.form.medcertEng);
+  return 'ใบรับรองแพทย์' + (eng ? ' (Eng)' : '');
+}
+// ป้ายในช่อง "โปรแกรม" ของแถวนัด: ใบรับรอง ⇒ ป้ายชนิด · ตรวจสุขภาพ ⇒ ชื่อโปรแกรม · ไม่มี ⇒ '' (ห้ามขึ้น undefined/ว่างเป็นโปรแกรม)
+function preItemProgLabel_(it) {
+  var k = hoKindLabel_(it);
+  if (k) return k;
+  return (it && it.program) ? programLabelForPrint(it.program) : '';
+}
 function preRowHtml_(it) {
   var st = it.displayStatus;
   var badge, cls = '';
@@ -10234,7 +10292,7 @@ function preRowHtml_(it) {
   }
   var meta = [];
   if (it.patientHn) meta.push('HN ' + escHtml(it.patientHn));
-  var progText = it.program ? programLabelForPrint(it.program) : '';
+  var progText = preItemProgLabel_(it);
   if (progText || it.gender) meta.push(escHtml([progText, it.gender].filter(Boolean).join(' · ')));
   meta.push('ลงโดย ' + escHtml(it.staff || '—') + (it.point ? (' (' + escHtml(it.point) + ')') : ''));
   var id = escHtml(it.preId);
@@ -10243,11 +10301,11 @@ function preRowHtml_(it) {
     // รอบ 87 (D5): แถว "รอมา" ที่วันนัด = วันนี้ ⇒ ปุ่มเดียว "▶ บันทึกการมา" (ฟอร์มหลักเดียว) แทน ✚ เติมคิว / ✎ แก้ไข · แถววันอนาคต/ไม่มา ปุ่มเหมือนเดิม
     // รอบ 88 (E5): ▶ / 🔗 เฉพาะจุดคีย์ order (กันบันทึกบริการลงชีตในนามจุดทำนัดหมาย) — จุดอื่นเหลือ ✎ / ✕
     var keyOrderHere = (STATE.point === HO_ARRIVE_POINT_);
-    var arriveToday = (st === 'รอมา' && it.date === todayStr() && keyOrderHere);
+    var arriveToday = (st === 'รอมา' && it.date === todayStr() && keyOrderHere); // รอบ 177 (C6): ▶ บันทึกการมาใช้กับนัดใบรับรองแพทย์ได้ (startPreArrive_ รอบ 176) ⇒ คงไว้ · ซ่อนแค่ 🔗
     if (arriveToday) acts += '<button type="button" class="btn small" data-pre-act="arrive" data-pre-id="' + id + '">▶ บันทึกการมา</button>';
     else acts += '<button type="button" class="btn small secondary" data-pre-act="edit" data-pre-id="' + id + '">✎ แก้ไข</button>';
     // รอบ 119 (P1): 🔗 เปิดทุกจุด (ผูกกับแถวเดิม ไม่สร้างแถวใหม่ จึงไม่ขัดเหตุผล E5) — ▶ ยังเฉพาะจุดคีย์ order
-    if (it.date <= todayStr()) acts +='<button type="button" class="btn small secondary" data-pre-act="link" data-pre-id="' + id + '">🔗 มาแล้ว (บันทึกซ้ำ)</button>';
+    if (it.date <= todayStr() && hoKindOf_(it) !== 'medcert') acts +='<button type="button" class="btn small secondary" data-pre-act="link" data-pre-id="' + id + '">🔗 มาแล้ว (บันทึกซ้ำ)</button>';
     acts += '<button type="button" class="btn small danger" data-pre-act="cancel" data-pre-id="' + id + '">✕ ยกเลิก</button>';
   }
   return '<div class="pre-row' + cls + '" data-pre-row="' + id + '">' +
@@ -10382,7 +10440,7 @@ function openPreActivate_(item) {
   var m = qs('preActivateModal');
   if (!m) return;
   qs('paTitle').textContent = '✚ เติมคิว — ' + preItemFullName_(item);
-  qs('paSub').textContent = [item.program ? programLabelForPrint(item.program) : '', item.gender].filter(Boolean).join(' · ');
+  qs('paSub').textContent = [preItemProgLabel_(item), item.gender].filter(Boolean).join(' · ');
   var dsel = qs('paDelivery');
   dsel.innerHTML = '';
   var src = qs('deliveryMethod');
@@ -10603,6 +10661,7 @@ function preCandidatesForForm_() {
   var out = [];
   preListForForm_().forEach(function (it) {
     if (!it || it.status !== 'รอมา' || it.date !== day) return;
+    if (hoKindOf_(it) === 'medcert') return; // รอบ 176: บันทึกตรวจสุขภาพไม่เทียบกับนัดใบรับรองแพทย์
     if (preNearScore_(name, hn, it.patientName, it.patientHn) > 0) out.push(it);
   });
   return out;
@@ -10611,7 +10670,7 @@ function preCandidatesForForm_() {
 // normDupHn_/normDupName_ ทำงานเหมือน normHnForDup_/normNameForDup_ ฝั่งเซิร์ฟเวอร์ (ตัดช่องว่าง+พิมพ์ใหญ่ / trim+ยุบช่องว่าง)
 function preAutoMatch_(items, dateStr, hn, name) {
   var nHn = normDupHn_(hn), nName = normDupName_(name);
-  var cand = (items || []).filter(function (it) { return it && it.status === 'รอมา' && it.date === dateStr; });
+  var cand = (items || []).filter(function (it) { return it && it.status === 'รอมา' && it.date === dateStr && hoKindOf_(it) !== 'medcert'; }); // รอบ 176: ไม่ผูกกับนัดใบรับรองแพทย์ (ตรงกับ preAutoMatch_ ฝั่งเซิร์ฟเวอร์)
   if (nHn) {
     var byHn = cand.filter(function (it) { return normDupHn_(it.patientHn) === nHn; });
     if (byHn.length > 1) return null;
@@ -10632,7 +10691,7 @@ function openPreWarn_(cands, onChoose) {
   qs('pwList').innerHTML = cands.map(function (it) {
     var bits = [];
     if (it.patientHn) bits.push('HN ' + it.patientHn);
-    if (it.program) bits.push(programLabelForPrint(it.program));
+    if (preItemProgLabel_(it)) bits.push(preItemProgLabel_(it));
     bits.push('ลงโดย ' + (it.staff || '—'));
     return '<div class="pre-cand"><div class="pre-cand-main"><b>' + escHtml(preItemFullName_(it)) + '</b>' +
       '<div class="muted">' + escHtml(bits.join(' · ')) + '</div></div>' +
@@ -10722,10 +10781,17 @@ function hoNameIsPlaceholder_(raw) {
 }
 function hoNoteNorm_(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 // คีย์กันซ้ำ — ตรงกับกติกา S1: มี HN ⇒ HN (trim/ตัดช่องว่าง/ตัวพิมพ์ใหญ่) · ไม่มี HN ⇒ ชื่อ(ยุบช่องว่าง) + หมายเหตุ(ยุบช่องว่าง)
-function hoImportKey_(hn, name, note) {
+// รอบ 176: kind 'medcert' ⇒ คีย์ขึ้นต้น 'M|' (แยกชนิด — ตรวจสุขภาพกับใบรับรองแพทย์ของคนเดียวกันไม่ซ้ำกัน) · ไม่ส่ง kind = คีย์เดิมทุกตัวอักษร
+function hoImportKey_(hn, name, note, kind) {
+  var pfx = kind === 'medcert' ? 'M|' : '';
   var h = String(hn == null ? '' : hn).replace(/\s+/g, '').toUpperCase();
-  if (h) return 'H|' + h;
-  return 'N|' + hoNoteNorm_(name) + '|' + hoNoteNorm_(note);
+  if (h) return pfx + 'H|' + h;
+  return pfx + 'N|' + hoNoteNorm_(name) + '|' + hoNoteNorm_(note);
+}
+// รอบ 176: ห้อง "Medical certificate" / "Medical certificate (Eng)" (ไม่สนตัวพิมพ์ · ช่องว่างหัวท้าย/ในวงเล็บ) · คืน null = ไม่ใช่ · { eng } = ใช่
+function hoMedcertRoom_(room) {
+  var m = /^\s*medical\s+certificate\s*(\(\s*eng\s*\))?\s*$/i.exec(String(room == null ? '' : room));
+  return m ? { eng: !!m[1] } : null;
 }
 
 // ตัดคำนำหน้าคงที่ที่หัวข้อความ · คืนข้อความที่ตรง (คงตัวพิมพ์เดิม) หรือ ''
@@ -10864,7 +10930,7 @@ function hoHeaderDates_(rows, headerIndex) {
 /* hoParseSheets_(sheets, todayYmd) — sheets = array ของแผ่น · แผ่น = array ของแถว · แถว = object { ตัวอักษรคอลัมน์: ข้อความ }
    คืน { date, error?, items:[{patientPrefix, patientName, patientHn, gender, program, hoNote, sundayWarn, warns:[]}], skippedOther:{ป้าย:จำนวน}, skippedNoName } */
 function hoParseSheets_(sheets, todayYmd) {
-  var res = { date: '', items: [], skippedOther: {}, skippedNoName: 0, mergedDup: [] };
+  var res = { date: '', items: [], skippedOther: {}, skippedNoName: 0, mergedDup: [], bothKinds: 0 };
   var usable = [], dates = [];
   (sheets || []).forEach(function (rows) {
     rows = Array.isArray(rows) ? rows : [];
@@ -10901,7 +10967,8 @@ function hoParseSheets_(sheets, todayYmd) {
       var rawNote = h.note ? String(row[h.note] == null ? '' : row[h.note]) : '';
       // 2026-10-24: ไฟล์วันอาทิตย์เขียน "Program 2 Sunday" ⇒ รับคำ Sunday/Sun ต่อท้าย (ชุดวันอาทิตย์ยังตัดสินจากวันนัด isSunday เหมือนเดิม)
       var pm = /^\s*program\s*([1-4])(?:\s*sun(?:day)?)?\s*$/i.exec(room);
-      if (!pm) { // W2b: ไม่ใช่ Program N ⇒ ข้าม + นับตามข้อความ (ตัดซ้ำข้ามแผ่น)
+      var mc = pm ? null : hoMedcertRoom_(room); // รอบ 176: ห้อง Medical certificate (Eng) ⇒ นัดใบรับรองแพทย์ (ชนิดใบเลือกตอนมาถึง)
+      if (!pm && !mc) { // W2b: ไม่ใช่ Program N / Medical certificate ⇒ ข้าม + นับตามข้อความ (ตัดซ้ำข้ามแผ่น)
         var ok = 'O|' + rawHn + '|' + hoNoteNorm_(rawName) + '|' + room + '|' + hoNoteNorm_(rawNote);
         if (seenOther[ok]) continue;
         seenOther[ok] = true;
@@ -10909,8 +10976,8 @@ function hoParseSheets_(sheets, todayYmd) {
         res.skippedOther[label] = (res.skippedOther[label] || 0) + 1;
         continue;
       }
-      var num = pm[1], program = num, sundayWarn = false;
-      if (isSunday) { if (num === '1' || num === '2') program = num + 'sun'; else sundayWarn = true; }
+      var num = pm ? pm[1] : '', program = num, sundayWarn = false;
+      if (pm && isSunday) { if (num === '1' || num === '2') program = num + 'sun'; else sundayWarn = true; } // รอบ 176: แถวใบรับรองไม่มี sundayWarn
       var warns = [];
       var note = hoStripPhones_(rawNote).slice(0, HO_NOTE_MAX_).trim();
       var prefix = '', name = '', hn = '', gender = '';
@@ -10932,10 +10999,12 @@ function hoParseSheets_(sheets, todayYmd) {
       }
       if (sundayWarn) warns.push('วันอาทิตย์ — ตรวจโปรแกรม');
       if (!gender) warns.push('เพศว่าง');
-      var key = hoImportKey_(hn, name, note);
+      var key = hoImportKey_(hn, name, note, mc ? 'medcert' : '');
       if (seen[key]) continue; // ตัดซ้ำข้ามแผ่น (แผ่นกรองซ้ำของแผ่นหลัก)
       seen[key] = true;
-      res.items.push({ patientPrefix: prefix, patientName: name, patientHn: hn, gender: gender, program: program, hoNote: note, sundayWarn: sundayWarn, warns: warns });
+      var item = { patientPrefix: prefix, patientName: name, patientHn: hn, gender: gender, program: program, hoNote: note, sundayWarn: sundayWarn, warns: warns };
+      if (mc) { item.kind = 'medcert'; item.medcertEng = mc.eng; } // รอบ 176: แถวตรวจสุขภาพเดิมไม่มีคีย์ kind
+      res.items.push(item);
     }
   });
   // 2026-10-25: คนเดียวกันอยู่คนละแผ่น — แผ่นหนึ่งช่องชื่อเป็นชื่อจริง อีกแผ่นเป็น "ตรวจสุขภาพ…" (ชื่อจริงอยู่ในหมายเหตุ) ⇒ คีย์ไม่ตรง ได้ 2 รายการ
@@ -10947,17 +11016,34 @@ function hoParseSheets_(sheets, todayYmd) {
   res.items.forEach(function (it) {
     var nm = String(it.patientName || '').trim();
     if (nm === HO_NO_HN_NAME_ || nm.split(/\s+/).length < 2 || hoNs_(nm).length < 4) return;
-    realKeys.push({ n: hoNs_(nm), program: it.program, label: (it.patientPrefix || '') + nm, item: it });
+    realKeys.push({ n: hoNs_(nm), program: it.program, kind: it.kind || '', label: (it.patientPrefix || '') + nm, item: it });
   });
   res.items = res.items.filter(function (it) {
     if (it.patientName !== HO_NO_HN_NAME_) return true;
     var rest = hoNs_(hoSplitName_(it.hoNote).name);
     var hit = null;
-    realKeys.some(function (rk) { if (rk.program === it.program && rest.indexOf(rk.n) === 0) { hit = rk; return true; } return false; });
+    // รอบ 176: รวมได้เฉพาะชนิดเดียวกัน (แถวใบรับรองไม่ถูกรวมเข้าแถวตรวจสุขภาพ และกลับกัน)
+    realKeys.some(function (rk) { if (rk.program === it.program && rk.kind === (it.kind || '') && rest.indexOf(rk.n) === 0) { hit = rk; return true; } return false; });
     if (!hit) return true;
     (hit.item.mergedNotes = hit.item.mergedNotes || []).push(it.hoNote);
     res.mergedDup.push(hit.label + ' ← ' + (it.hoNote.length > 40 ? it.hoNote.slice(0, 40) + '…' : it.hoNote));
     return false;
+  });
+  // รอบ 176 (D6): คนเดียวกัน (HN ตรง หรือ ชื่อตรง — ไม่นับชื่อแทน "ยังไม่มี HN") ที่มีทั้งตรวจสุขภาพและใบรับรองแพทย์ในไฟล์ ⇒ นับคนละ 1 (ตามจำนวนรายการใบรับรองที่มีคู่)
+  res.bothKinds = 0;
+  var bothSeen = {};
+  var chkItems = res.items.filter(function (it) { return it.kind !== 'medcert'; });
+  res.items.forEach(function (m) {
+    if (m.kind !== 'medcert') return;
+    var mh = String(m.patientHn || '').replace(/\s+/g, '').toUpperCase();
+    var mn = m.patientName === HO_NO_HN_NAME_ ? '' : hoNs_(m.patientName);
+    var both = chkItems.some(function (c) {
+      var ch = String(c.patientHn || '').replace(/\s+/g, '').toUpperCase();
+      var cn = c.patientName === HO_NO_HN_NAME_ ? '' : hoNs_(c.patientName);
+      return (!!mh && mh === ch) || (!!mn && mn === cn);
+    });
+    var pk = mh ? ('H|' + mh) : ('N|' + mn);
+    if (both && !bothSeen[pk]) { bothSeen[pk] = true; res.bothKinds++; } // นับเป็นคน (ไม่ซ้ำเมื่อคนเดียวกันมีใบรับรอง 2 แถว)
   });
   return res;
 }
@@ -11093,7 +11179,7 @@ function hoShortNote_(s, n) {
 }
 function hoItemNote_(it) { return (it && it.form && typeof it.form === 'object' && it.form.hoNote) ? String(it.form.hoNote) : ''; }
 // คีย์ของแถวใน preList (ชื่อ/HN จากคอลัมน์ · hoNote จาก form) — เทียบกับ hoImportKey_ ของแถวในไฟล์
-function hoPreKey_(it) { return hoImportKey_(it && it.patientHn, it && it.patientName, hoItemNote_(it)); }
+function hoPreKey_(it) { return hoImportKey_(it && it.patientHn, it && it.patientName, hoItemNote_(it), hoKindOf_(it)); } // รอบ 176: แยกตามชนิด
 function hoImpEl_(id) { return qs(id); }
 function hoImpSetError_(msg) {
   var el = hoImpEl_('hoImpError');
@@ -11126,14 +11212,23 @@ function hoImpRender_() {
   if (oth.length) parts.push('ข้าม (ไม่ใช่โปรแกรมตรวจสุขภาพ): ' + oth.join(' · '));
   if (p.skippedNoName) parts.push('ข้าม (ไม่มีชื่อ): ' + p.skippedNoName);
   if (p.mergedDup && p.mergedDup.length) parts.push('รวมรายการซ้ำข้ามแผ่น (ชื่ออยู่ในหมายเหตุ): ' + p.mergedDup.length + ' — ' + p.mergedDup.join(', '));
-  var h = '<div class="ho-sum"><b>นัด' + escHtml(formatThaiDateFull_(p.date)) + '</b><br><span id="hoImpCounts">' + escHtml(parts.join(' · ')) + '</span></div>';
+  var h = '<div class="ho-sum"><b>นัด' + escHtml(formatThaiDateFull_(p.date)) + '</b><br><span id="hoImpCounts">' + escHtml(parts.join(' · ')) + '</span>';
+  // รอบ 176 (W2): ยอดแยกชนิด (เฉพาะรายการ "ใหม่") แสดงเมื่อไฟล์มีแถวใบรับรองแพทย์ · เตือน D6 เมื่อคนเดียวกันมีทั้ง 2 ชนิด
+  var fileHasMed = (p.items || []).some(function (x) { return hoKindOf_(x) === 'medcert'; });
+  if (fileHasMed) {
+    var nMed = st.newRows.filter(function (x) { return hoKindOf_(x) === 'medcert'; }).length;
+    var nEng = st.newRows.filter(function (x) { return hoKindOf_(x) === 'medcert' && x.medcertEng; }).length;
+    h += '<br><span id="hoImpKinds">' + escHtml('ตรวจสุขภาพ ' + (st.newRows.length - nMed) + ' · ใบรับรองแพทย์ ' + nMed + ' (Eng ' + nEng + ')') + '</span>';
+  }
+  if (p.bothKinds > 0) h += '<br><span id="hoImpBoth" class="pre-field-err">' + escHtml('⚠ มีทั้งตรวจสุขภาพและใบรับรองแพทย์ ' + p.bothKinds + ' คน') + '</span>';
+  h += '</div>';
   if (st.newRows.length) {
     h += '<div class="ho-table-wrap"><table class="ho-table" id="hoImpNewTable"><thead><tr><th>ชื่อ</th><th>HN</th><th>เพศ</th><th>โปรแกรม</th><th>หมายเหตุ</th><th>⚠</th></tr></thead><tbody>';
     st.newRows.forEach(function (r) {
       h += '<tr><td>' + escHtml([r.patientPrefix, r.patientName].filter(Boolean).join(' ')) + '</td>' +
         '<td>' + (r.patientHn ? escHtml(r.patientHn) : '<span class="muted">' + escHtml(HO_NO_HN_NAME_) + '</span>') + '</td>' +
         '<td>' + (r.gender ? escHtml(r.gender) : '—') + '</td>' +
-        '<td>' + escHtml(programLabelForPrint(r.program)) + '</td>' +
+        '<td>' + escHtml(hoKindLabel_(r) || programLabelForPrint(r.program)) + '</td>' +
         '<td class="ho-note">' + escHtml(r.hoNote) + '</td>' +
         '<td>' + (r.warns.length ? ('⚠ ' + escHtml(r.warns.join(' · '))) : '') + '</td></tr>';
     });
@@ -11146,7 +11241,7 @@ function hoImpRender_() {
       '<p class="muted" style="margin:0 0 4px;">เคยนำเข้าจาก HO แต่ไม่อยู่ในไฟล์นี้ — ระบบไม่ลบให้เอง ยกเลิกรายคนได้</p>';
     st.missing.forEach(function (it) {
       h += '<div class="ho-missing-row" data-ho-miss="' + escHtml(it.preId) + '"><div class="pre-row-main"><span class="pre-name">' + escHtml(preItemFullName_(it)) + '</span>' +
-        '<div class="pre-meta">' + escHtml([it.patientHn ? ('HN ' + it.patientHn) : HO_NO_HN_NAME_, hoShortNote_(hoItemNote_(it), 60)].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<div class="pre-meta">' + escHtml([it.patientHn ? ('HN ' + it.patientHn) : HO_NO_HN_NAME_, hoKindLabel_(it), hoShortNote_(hoItemNote_(it), 60)].filter(Boolean).join(' · ')) + '</div></div>' +
         '<button type="button" class="btn small danger" data-ho-cancel="' + escHtml(it.preId) + '">ยกเลิก</button></div>';
     });
     h += '</div>';
@@ -11201,22 +11296,23 @@ function hoImportFileChosen_(file) {
       live.forEach(function (it) {
         have[hoPreKey_(it)] = true;
         var n0 = hoNoteNorm_(hoItemNote_(it));
-        if (n0) haveNote[n0] = true; // รอบ 95 (N1): หมายเหตุแถวเดิม ไม่สนชื่อ/HN
+        if (n0) haveNote[(hoKindOf_(it) ? 'M|' : '') + n0] = true; // รอบ 176: หมายเหตุแยกตามชนิด // รอบ 95 (N1): หมายเหตุแถวเดิม ไม่สนชื่อ/HN
       });
       var st = HO_IMPORT;
       st.parsed = parsed; st.date = parsed.date;
       parsed.items.forEach(function (r) {
-        var k = hoImportKey_(r.patientHn, r.patientName, r.hoNote);
+        var rk = hoKindOf_(r) ? 'M|' : ''; // รอบ 176: แยกตามชนิด
+        var k = hoImportKey_(r.patientHn, r.patientName, r.hoNote, hoKindOf_(r));
         fileKeys[k] = true;
         var rn = hoNoteNorm_(r.hoNote), noHnNote = !String(r.patientHn == null ? '' : r.patientHn).trim() && hoNoteNorm_(r.patientName) === HO_NO_HN_NAME_ && rn;
-        if (noHnNote) fileNoHnNotes[rn] = true;
+        if (noHnNote) fileNoHnNotes[rk + rn] = true;
         // 2026-10-25: หมายเหตุของรายการ "ยังไม่มี HN" ที่ถูกรวมเข้ารายการนี้ (ข้ามแผ่น) — แถวเดิมที่หมายเหตุตรง = คนนี้ (นับมีอยู่แล้ว · ไม่ขึ้น "ไม่อยู่ในไฟล์ล่าสุด")
         var mergedHave = false;
-        (r.mergedNotes || []).forEach(function (mn) { var mnn = hoNoteNorm_(mn); if (!mnn) return; fileNoHnNotes[mnn] = true; if (haveNote[mnn]) mergedHave = true; });
-        if (have[k] || (noHnNote && haveNote[rn]) || mergedHave) st.existing++; else st.newRows.push(r);
+        (r.mergedNotes || []).forEach(function (mn) { var mnn = hoNoteNorm_(mn); if (!mnn) return; fileNoHnNotes[rk + mnn] = true; if (haveNote[rk + mnn]) mergedHave = true; });
+        if (have[k] || (noHnNote && haveNote[rk + rn]) || mergedHave) st.existing++; else st.newRows.push(r);
       });
       st.missing = live.filter(function (it) {
-        return it.status === 'รอมา' && it.form && it.form.source === 'ho' && !fileKeys[hoPreKey_(it)] && !fileNoHnNotes[hoNoteNorm_(hoItemNote_(it))];
+        return it.status === 'รอมา' && it.form && it.form.source === 'ho' && !fileKeys[hoPreKey_(it)] && !fileNoHnNotes[(hoKindOf_(it) ? 'M|' : '') + hoNoteNorm_(hoItemNote_(it))];
       });
       hoImpRender_();
     });
@@ -11238,7 +11334,9 @@ function hoImpConfirm_() {
   function next(i) {
     if (i >= rows.length) return Promise.resolve();
     var part = rows.slice(i, i + HO_IMPORT_CHUNK_).map(function (r) {
-      return { patientPrefix: r.patientPrefix, patientName: r.patientName, patientHn: r.patientHn, gender: r.gender, program: r.program, hoNote: r.hoNote, sundayWarn: !!r.sundayWarn };
+      var o = { patientPrefix: r.patientPrefix, patientName: r.patientName, patientHn: r.patientHn, gender: r.gender, program: r.program, hoNote: r.hoNote, sundayWarn: !!r.sundayWarn };
+      if (hoKindOf_(r) === 'medcert') { o.kind = 'medcert'; o.medcertEng = !!r.medcertEng; } // รอบ 176 (W2): แถวตรวจสุขภาพเดิมไม่มีคีย์ kind
+      return o;
     });
     return apiCall('preImport', { staffKey: STATE.staffKey, staffName: STATE.staffName, point: STATE.point, date: st.date, rows: part }).then(function (resp) {
       if (resp && resp.status === 'ok') {
@@ -11352,7 +11450,7 @@ function syncHoBar_() {
 }
 function hoItemButtonHtml_(it, extraAttr) {
   var bits = [it.patientHn ? ('HN ' + it.patientHn) : HO_NO_HN_NAME_];
-  if (it.program) bits.push(programLabelForPrint(it.program));
+  if (preItemProgLabel_(it)) bits.push(preItemProgLabel_(it));
   var note = hoShortNote_(hoItemNote_(it), 60);
   if (note) bits.push(note);
   return '<button type="button" class="pre-cand-btn" data-ho-pick="' + escHtml(it.preId) + '"' + (extraAttr || '') + '><b>' + escHtml(preItemFullName_(it)) + '</b>' +
@@ -11405,7 +11503,7 @@ function hoOnHnInput_() {
   var attr = ' data-ho-mode="hn"';
   if (m.length === 1) {
     var it = m[0];
-    box.innerHTML = '<div class="ho-suggest-head">📋 พบนัดวันนี้: ' + escHtml(preItemFullName_(it)) + (it.program ? (' · ' + escHtml(programLabelForPrint(it.program))) : '') + '</div>' +
+    box.innerHTML = '<div class="ho-suggest-head">📋 พบนัดวันนี้: ' + escHtml(preItemFullName_(it)) + (preItemProgLabel_(it) ? (' · ' + escHtml(preItemProgLabel_(it))) : '') + '</div>' +
       '<button type="button" class="btn small" data-ho-pick="' + escHtml(it.preId) + '"' + attr + '>ใช้ข้อมูลนี้</button>';
   } else {
     box.innerHTML = '<div class="ho-suggest-head">📋 พบนัดวันนี้ ' + m.length + ' รายการ — แตะเลือก</div>' + m.map(function (x) { return hoItemButtonHtml_(x, attr); }).join('');
@@ -11424,7 +11522,7 @@ function hoFutureHn_(box) {
   var dayTxt = escHtml(formatThaiDate(serviceDateValue_()));
   if (m.length === 1) {
     var it = m[0];
-    box.innerHTML = '<div class="ho-suggest-head">📅 มีนัดวันที่ ' + dayTxt + ' แล้ว: ' + escHtml(preItemFullName_(it)) + (it.program ? (' · ' + escHtml(programLabelForPrint(it.program))) : '') + '</div>' +
+    box.innerHTML = '<div class="ho-suggest-head">📅 มีนัดวันที่ ' + dayTxt + ' แล้ว: ' + escHtml(preItemFullName_(it)) + (preItemProgLabel_(it) ? (' · ' + escHtml(preItemProgLabel_(it))) : '') + '</div>' +
       '<button type="button" class="btn small" data-ho-pick="' + escHtml(it.preId) + '"' + attr + '>✎ แก้ไขนัดนี้</button>';
   } else {
     box.innerHTML = '<div class="ho-suggest-head">📅 มีนัดวันที่ ' + dayTxt + ' ' + m.length + ' รายการ — แตะเพื่อแก้ไข</div>' + m.map(function (x) { return hoItemButtonHtml_(x, attr); }).join('');
@@ -11494,6 +11592,10 @@ function hoRenderArriveBar_() {
   } else {
     s = '📋 นัดล่วงหน้า' + (it && it.staff ? (' (ลงโดย ' + it.staff + ')') : '');
   }
+  // รอบ 176 (D5): นัดใบรับรองแพทย์ ⇒ แถบเตือนให้เลือกชนิดใบเอง (ไม่กดปุ่มบริการให้) · textContent เท่านั้น
+  if (it && hoKindOf_(it) === 'medcert') {
+    s = '⚠ นัด' + hoKindLabel_(it) + ' — เลือก ใบรับรองแพทย์ทั่วไป / ใบรับรองแพทย์มี Lab · ' + s;
+  }
   if (txt) txt.textContent = s;
   bar.hidden = false;
 }
@@ -11521,7 +11623,8 @@ function startPreArrive_(item, opts) {
   resetLogForm(); // ล้าง arrivePreId + ช่องค้นด้วย
   var f = (item.form && typeof item.form === 'object') ? item.form : {};
   var isHo = f.source === 'ho';
-  var prog = String(f.program != null && f.program !== '' ? f.program : (item.program || ''));
+  var isMed = hoKindOf_(item) === 'medcert'; // รอบ 176 (D5): นัดใบรับรองแพทย์ ⇒ เติมคำนำหน้า/ชื่อ/HN/เพศ เท่านั้น · ไม่เลือกโปรแกรม · ไม่กดปุ่มบริการ
+  var prog = isMed ? '' : String(f.program != null && f.program !== '' ? f.program : (item.program || ''));
   setProgramSet(isSundayProgram_(prog) ? 'sun' : 'week', { silent: true });
   document.querySelectorAll('input[name="program"]').forEach(function (r) { r.checked = !!prog && (r.value === prog); });
   applyPelvicsunBtn_(); // รอบ 124 (fix 2): นัดโปรแกรม pelvicsun มา ⇒ ปุ่มซ่อนอยู่ ต้องปลดติ๊กที่ค้าง (ไม่ยกเว้นการมาถึง · ยกเว้นเฉพาะ preEdit) — ผู้ใช้เลือกชนิดตรวจภายในในแผง Lab
@@ -11552,6 +11655,11 @@ function startPreArrive_(item, opts) {
   recalcTotals();
   if (prog && svcBarActive_()) STATE.svcBarShown = STATE.svcBarSel = 'checkup'; // รอบ 92 (m1): คนนัดมีโปรแกรม ⇒ เลือกปุ่มตรวจสุขภาพ (แผงตรวจสุขภาพ+ส่งตรวจพิเศษกาง)
   applyCheckupPanelDefault_();
+  if (isMed && svcBarActive_()) { // รอบ 176 (D5): ไม่มีปุ่มบริการถูกเลือก · แผงบริการพับทั้งหมด จนกว่าเจ้าหน้าที่จะกดเลือกใบรับรองแพทย์ทั่วไป/มี Lab เอง
+    STATE.svcBarShown = '';
+    SVC_PANEL_IDS_.forEach(function (pid) { if (!svcKeyHasData_(SVC_PANEL_KEY_[pid])) setPanelCollapsed_(pid, true); });
+    renderSvcBar_();
+  }
   var qEl = qs('queueSelect');
   if (qEl && typeof qEl.focus === 'function') qEl.focus();
 }
@@ -13826,6 +13934,7 @@ function cuPrintAs_(mode) {
   var headEl = qs('cuTableHeading');
   if (CU_PRINT_MODE === '') { CU_PRINT_PREV_VIEW = CU_VIEW; CU_PRINT_PREV_HEAD = headEl ? headEl.textContent : null; }
   CU_PRINT_MODE = mode;
+  CU_WARN_FILTER = ''; // m4 (เจ้าของ 2026-12-18): ล้างตัวกรองแถบเตือนก่อนพิมพ์ — ใบพิมพ์ต้องครบทุกแถว (แถบเตือนเป็น no-print บนกระดาษจึงไม่มีอะไรบอกว่ากรองอยู่)
   setCuView('table');
   renderCheckupTable(CU_CACHE.records, CU_LOADED_DATE);
   if (headEl && CU_PRINT_PREV_HEAD !== null) headEl.textContent = CU_PRINT_PREV_HEAD + (mode === 'data' ? ' — รายชื่อเก็บข้อมูล' : ' — ใบเซ็นรับผลตรวจ');
@@ -15691,6 +15800,7 @@ function mcItemLines_(rec) {
   var has = function (id) { return regs.indexOf(id) !== -1; };
   if (has('mmg')) lines.push('MMG');
   if (has('us_breast')) lines.push('U/S Breast');
+  if (has('ct_lowdose')) lines.push('CT Low dose'); // รอบ 177
   var pel = { pap: 'Pap', thinprep: 'Thinprep', thinprep_hpv: 'Thinprep + HPV' }[rec.pelvic];
   if (pel) lines.push(pel);
   if (has('vision3d')) lines.push('Consult พบจักษุแพทย์ (D01)');
