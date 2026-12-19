@@ -1476,6 +1476,7 @@
   .pre-name { font-weight: 700; overflow-wrap: anywhere; }
   .pre-meta { font-size: 13px; color: var(--text-muted); margin-top: 2px; overflow-wrap: anywhere; }
   .pre-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pre-note-name { display: inline-block; font-size: 13px; font-weight: 700; color: #8A4B00; background: #FFF3E0; border: 1px solid #F57C00; border-radius: 6px; padding: 1px 8px; overflow-wrap: anywhere; } /* รอบ 180 */
   .pre-badge { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 13px; font-weight: 700; margin-right: 4px; }
   .pre-badge.pre-waiting { background: #FFF3E0; color: #8A4B00; border: 1px solid #F57C00; }
   .pre-badge.pre-noshow { background: #FDECEA; color: var(--danger); border: 1px solid var(--danger); }
@@ -10177,7 +10178,8 @@ function startPreEdit_(item, opts) {
   var prog = isMed ? '' : String(f.program != null && f.program !== '' ? f.program : (item.program || ''));
   setProgramSet(isSundayProgram_(prog) ? 'sun' : 'week', { silent: true });
   document.querySelectorAll('input[name="program"]').forEach(function (r) { r.checked = !!prog && (r.value === prog); });
-  var g = genderFromThai(f.gender || item.gender);
+  var noteName = typeof hoNoteName_ === 'function' ? hoNoteName_(item) : null; // รอบ 180: แก้ไขนัดก็เริ่มจากชื่อในหมายเหตุ (บันทึกแล้วจึงเก็บเป็นชื่อจริง · กันนำเข้าซ้ำยังเทียบด้วยหมายเหตุ)
+  var g = genderFromThai(f.gender || item.gender || (noteName ? noteName.gender : ''));
   document.querySelectorAll('input[name="gender"]').forEach(function (r) { r.checked = (r.value === g); });
   setGenderAutoHint(false);
   updatePelvicSection(!!prog, g);
@@ -10191,6 +10193,7 @@ function startPreEdit_(item, opts) {
   qs('patientName').value = f.patientName || item.patientName || '';
   qs('patientHn').value = f.patientHn || item.patientHn || '';
   qs('patientPrefix').value = f.patientPrefix || item.patientPrefix || '';
+  if (noteName) { qs('patientName').value = noteName.name; qs('patientPrefix').value = noteName.prefix; }
   syncPrefixButtons();
   updateHnHint();
   STATE.preEditId = item.preId;
@@ -10198,6 +10201,7 @@ function startPreEdit_(item, opts) {
   STATE.preEditProgram = prog;
   applyPelvicsunBtn_(); // รอบ 124 (M1): รายการรอมา pelvicsun ⇒ ปุ่มเห็น+ติ๊กค้างไว้
   STATE.preEditName = [qs('patientPrefix').value, qs('patientName').value].filter(function (x) { return String(x || '').trim(); }).join(' ');
+  if (noteName) STATE.preEditName += ' (' + hoNoteNameLabel_(noteName) + ')';
   syncServiceDateBounds_();
   qs('serviceDate').value = (item.date && item.date >= todayStr()) ? item.date : todayStr(); // รายการ "ไม่มา" (วันนัดผ่านแล้ว) ⇒ เสนอวันนี้ให้เลื่อนวัน
   applyLogLocks();
@@ -10319,7 +10323,25 @@ function preSortItems_(items) {
   var came = live.filter(function (it) { return it.displayStatus === 'มาแล้ว'; }).sort(preNameCmp_);
   return waiting.concat(came);
 }
-function preItemFullName_(it) { return [it.patientPrefix, it.patientName].filter(function (x) { return String(x || '').trim(); }).join(' '); }
+// รอบ 180: แถวนัดที่ไม่มี HN และช่องชื่อไม่ใช่ชื่อคน ⇒ ชื่อที่อ่านได้จากหมายเหตุ (แสดง/เติมฟอร์มเท่านั้น — ชื่อที่เก็บและคีย์กันซ้ำไม่เปลี่ยน) · ไม่เข้าเกณฑ์ ⇒ null
+function hoNoteName_(it) {
+  if (!it || String(it.patientHn || '').trim() || String(it.patientPrefix || '').trim()) return null; // มีคำนำหน้าเก็บไว้ = ช่องชื่อเป็นคน
+  var note = (it.form && typeof it.form === 'object' && it.form.hoNote) || it.hoNote;
+  if (!note) return null;
+  var nm = String(it.patientName || '').trim();
+  if (nm && nm !== HO_NO_HN_NAME_ && ((!hoNameIsPlaceholder_(nm) && !hoNameIsCertText_(nm)) || hoCellHasName_(nm))) return null;
+  return hoNameFromNote_(note);
+}
+function hoNoteNameLabel_(nn) { return nn ? ('ชื่อจากหมายเหตุ' + (nn.more ? ' อาจไม่ครบ' : '') + ' — ตรวจก่อนบันทึก') : ''; }
+function hoNoteNameBadge_(it) {
+  var nn = hoNoteName_(it);
+  return nn ? ' <span class="pre-note-name">' + escHtml(hoNoteNameLabel_(nn)) + '</span>' : '';
+}
+function preItemFullName_(it) {
+  var nn = typeof hoNoteName_ === 'function' ? hoNoteName_(it) : null;
+  if (nn) return nn.prefix + ' ' + nn.name;
+  return [it.patientPrefix, it.patientName].filter(function (x) { return String(x || '').trim(); }).join(' ');
+}
 function preFindItem_(preId) {
   var lists = [PRE_VIEW.items, PRE_TODAY];
   for (var k = 0; k < lists.length; k++) {
@@ -10376,7 +10398,7 @@ function preRowHtml_(it) {
     acts += '<button type="button" class="btn small danger" data-pre-act="cancel" data-pre-id="' + id + '">✕ ยกเลิก</button>';
   }
   return '<div class="pre-row' + cls + '" data-pre-row="' + id + '">' +
-    '<div class="pre-row-main">' + badge + ' <span class="pre-name">' + escHtml(preItemFullName_(it)) + '</span>' +
+    '<div class="pre-row-main">' + badge + ' <span class="pre-name">' + escHtml(preItemFullName_(it)) + '</span>' + hoNoteNameBadge_(it) +
     '<div class="pre-meta">' + meta.join(' · ') + '</div>' +
     ((it.form && typeof it.form === 'object' && it.form.hoNote) ? ('<div class="pre-meta pre-ho-note">📋 ' + escHtml(hoShortNote_(it.form.hoNote, 60)) + '</div>') : '') + // รอบ 84 (W4)
     '</div>' +
@@ -10677,9 +10699,10 @@ function renderPreLinkList_() {
   if (!item || !wrap || !PRE_LINK.records) return;
   var linked = preLinkedIds_(item.date);
   var q = qs('plSearch').value || '';
+  var noteName = typeof hoNoteName_ === 'function' ? hoNoteName_(item) : null; // รอบ 180
   var rows = PRE_LINK.records.filter(function (r) {
     return r && r.status !== 'ยกเลิก' && r.program && !linked[r.recordId] && recordMatchesQuery(r, q);
-  }).map(function (r) { return { r: r, score: preNearScore_(item.patientName, item.patientHn, r.patientName, r.patientHn) }; });
+  }).map(function (r) { return { r: r, score: preNearScore_(noteName ? noteName.name : item.patientName, item.patientHn, r.patientName, r.patientHn) }; });
   rows.sort(function (x, y) { return (y.score - x.score) || String(x.r.queue || '').localeCompare(String(y.r.queue || ''), 'th', { numeric: true }); });
   if (!rows.length) { wrap.innerHTML = '<p class="muted">ไม่พบแถวตรวจสุขภาพที่ยังไม่ถูกผูกในวันนี้</p>'; return; }
   wrap.innerHTML = rows.map(function (x) {
@@ -10729,7 +10752,8 @@ function preCandidatesForForm_() {
   preListForForm_().forEach(function (it) {
     if (!it || it.status !== 'รอมา' || it.date !== day) return;
     if (hoKindOf_(it) === 'medcert') return; // รอบ 176: บันทึกตรวจสุขภาพไม่เทียบกับนัดใบรับรองแพทย์
-    if (preNearScore_(name, hn, it.patientName, it.patientHn) > 0) out.push(it);
+    var nn = typeof hoNoteName_ === 'function' ? hoNoteName_(it) : null; // รอบ 180: แถว "ยังไม่มี HN" เทียบด้วยชื่อจากหมายเหตุ (กล่องถาม ไม่ผูกเอง)
+    if (preNearScore_(name, hn, nn ? nn.name : it.patientName, it.patientHn) > 0) out.push(it);
   });
   return out;
 }
@@ -10760,7 +10784,7 @@ function openPreWarn_(cands, onChoose) {
     if (it.patientHn) bits.push('HN ' + it.patientHn);
     if (preItemProgLabel_(it)) bits.push(preItemProgLabel_(it));
     bits.push('ลงโดย ' + (it.staff || '—'));
-    return '<div class="pre-cand"><div class="pre-cand-main"><b>' + escHtml(preItemFullName_(it)) + '</b>' +
+    return '<div class="pre-cand"><div class="pre-cand-main"><b>' + escHtml(preItemFullName_(it)) + '</b>' + (typeof hoNoteNameBadge_ === 'function' ? hoNoteNameBadge_(it) : '') +
       '<div class="muted">' + escHtml(bits.join(' · ')) + '</div></div>' +
       '<button type="button" class="btn small" data-pw-id="' + escHtml(it.preId) + '">ใช่ คนนี้</button></div>';
   }).join('');
@@ -10845,6 +10869,30 @@ function hoColLetter_(idx) {
 function hoNameIsPlaceholder_(raw) {
   var s = String(raw == null ? '' : raw);
   return /^\s*ตรวจสุขภาพ/.test(s) || /\d/.test(s);
+}
+// รอบ 180: ช่องชื่อเป็นแค่ชนิดงาน "ใบรับรองแพทย์…" / "Medical certificate…" ไม่ใช่ชื่อคน
+function hoNameIsCertText_(raw) { return /^\s*(ใบรับรองแพทย์|medical\s+certificate)/i.test(String(raw == null ? '' : raw)); }
+// รอบ 180: อ่านชื่อจากต้นหมายเหตุ — ต้องขึ้นต้นด้วยคำนำหน้า/ยศ และตามด้วย 2 คำภาษาเดียวกัน · ไม่เข้าเกณฑ์ ⇒ null (ไม่เดา)
+// more = คำที่ 3 ยังเป็นตัวหนังสือภาษาเดียวกัน (อาจเป็นชื่อ หรือข้อความอื่น แยกไม่ได้) ⇒ ป้ายบอกว่าอาจไม่ครบ
+function hoNameFromNote_(note) {
+  var s = String(note == null ? '' : note).replace(/[\u200B-\u200F\u2060\uFEFF]/g, '').replace(/\s+/g, ' ').trim();
+  if (!hoMatchFixedPrefix_(s) && !/^(ผศ|รศ|ศ|ดร|พล\.[ตทอ]|[พรสนจ]\.[ตทอส]|ด\.ต)\./.test(s)) return null; // กันตัวย่อที่ไม่ใช่คน เช่น รพ. บจก.
+  var sp = hoSplitName_(s), t = sp.name.replace(/([\/,;:()+])/g, ' $1 ').trim().split(/\s+/);
+  var re = /^[ก-ฮ\u0E30-\u0E3A\u0E40-\u0E4E]{2,}$/.test(t[0]) ? /^[ก-ฮ\u0E30-\u0E3A\u0E40-\u0E4E]+$/ : /^[A-Za-z][A-Za-z.'-]*$/;
+  if (!sp.prefix || t.length < 2 || !re.test(t[0]) || !re.test(t[1])) return null;
+  if (/^(จ้าง|พยาบาล|แพทย์)$/.test(t[0]) || /^(ตรวจ|โทร|ขอ(ใบ|เอกสาร|ผล|เลื่อน|$)|นัด$|มา(เช้า|ก่อน|สาย|บ่าย|$)|งด(น้ำ|อาหาร|$)|program$|lab$)/i.test(t[1])) return null; // คำทั่วไป ไม่ใช่ชื่อ-สกุล
+  return { prefix: sp.prefix, name: t[0] + ' ' + t[1], gender: hoGenderFromPrefix_(sp.prefix), more: !!(t[2] && re.test(t[2])) };
+}
+// รอบ 180: ในช่องชื่อ (ตัดคำ "ใบรับรองแพทย์" นำหน้าแล้ว) มีคำนำหน้า + ชื่อ-สกุลของคนอยู่ ⇒ ห้ามเอาชื่อจากหมายเหตุมาแทน
+function hoCellHasName_(raw) {
+  return !!hoNameFromNote_(String(raw == null ? '' : raw).replace(/^\s*(ใบรับรองแพทย์|medical\s+certificate)\s*(\(\s*eng\s*\))?\s*/i, ''));
+}
+// รอบ 180: ช่องชื่อของแถวที่ไม่มี HN ควรเก็บเป็น "ยังไม่มี HN" ไหม · แบบใหม่ (ใบรับรอง/HN ว่าง) เฉพาะเมื่อหมายเหตุมีชื่อ หรือช่องมีแค่ชนิดงาน — ไม่ทิ้งข้อความที่อาจมีชื่ออยู่
+function hoCellNoName_(rawName, rawHn, note) {
+  if (rawHn && hoNameIsPlaceholder_(rawName)) return true; // กติกาเดิมของ HN กลาง (รอบ 87)
+  if (!hoNameIsCertText_(rawName) && !hoNameIsPlaceholder_(rawName)) return false;
+  if (hoCellHasName_(rawName)) return false;
+  return !!hoNameFromNote_(note) || /^\s*(ใบรับรองแพทย์|medical\s+certificate)\s*(\(\s*eng\s*\))?\s*$/i.test(rawName);
 }
 function hoNoteNorm_(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
 // คีย์กันซ้ำ — ตรงกับกติกา S1: มี HN ⇒ HN (trim/ตัดช่องว่าง/ตัวพิมพ์ใหญ่) · ไม่มี HN ⇒ ชื่อ(ยุบช่องว่าง) + หมายเหตุ(ยุบช่องว่าง)
@@ -11051,7 +11099,7 @@ function hoParseSheets_(sheets, todayYmd) {
       var centralReal = false;
       if (/^[A-Z]{3}\d{5}$/.test(rawHn)) { // W2c: HN กลาง
         // รอบ 87 (D8): HN กลาง + ช่อง ชื่อ-สกุล เป็นชื่อจริง ⇒ คำนำหน้า/ชื่อ/เพศ ตามปกติ (HN ว่าง + เตือน) · ชื่อ placeholder (ขึ้นต้น "ตรวจสุขภาพ" หรือมีตัวเลข) ⇒ แบบเดิม
-        if (!hoNameIsPlaceholder_(rawName)) {
+        if (!hoCellNoName_(rawName, rawHn, note)) {
           var spC = hoSplitName_(rawName);
           if (spC.name) { prefix = spC.prefix; name = spC.name; gender = hoGenderFromPrefix_(prefix); centralReal = true; warns.push('ไม่มี HN (HN กลางในไฟล์)'); }
         }
@@ -11062,6 +11110,7 @@ function hoParseSheets_(sheets, todayYmd) {
         gender = hoGenderFromPrefix_(prefix);
         if (/^[A-Z]{2}\d{4}$/.test(rawHn)) hn = rawHn;
         else warns.push(rawHn ? 'HN ในไฟล์ไม่ถูกรูปแบบ' : 'ไม่มี HN ในไฟล์');
+        if (!rawHn && hoCellNoName_(rawName, '', note)) { prefix = ''; gender = ''; name = HO_NO_HN_NAME_; } // รอบ 180
         if (!name) { res.skippedNoName++; continue; }
       }
       if (sundayWarn) warns.push('วันอาทิตย์ — ตรวจโปรแกรม');
@@ -11292,7 +11341,7 @@ function hoImpRender_() {
   if (st.newRows.length) {
     h += '<div class="ho-table-wrap"><table class="ho-table" id="hoImpNewTable"><thead><tr><th>ชื่อ</th><th>HN</th><th>เพศ</th><th>โปรแกรม</th><th>หมายเหตุ</th><th>⚠</th></tr></thead><tbody>';
     st.newRows.forEach(function (r) {
-      h += '<tr><td>' + escHtml([r.patientPrefix, r.patientName].filter(Boolean).join(' ')) + '</td>' +
+      h += '<tr><td>' + escHtml(preItemFullName_(r)) + hoNoteNameBadge_(r) + '</td>' +
         '<td>' + (r.patientHn ? escHtml(r.patientHn) : '<span class="muted">' + escHtml(HO_NO_HN_NAME_) + '</span>') + '</td>' +
         '<td>' + (r.gender ? escHtml(r.gender) : '—') + '</td>' +
         '<td>' + escHtml(hoKindLabel_(r) || programLabelForPrint(r.program)) + '</td>' +
@@ -11520,7 +11569,7 @@ function hoItemButtonHtml_(it, extraAttr) {
   if (preItemProgLabel_(it)) bits.push(preItemProgLabel_(it));
   var note = hoShortNote_(hoItemNote_(it), 60);
   if (note) bits.push(note);
-  return '<button type="button" class="pre-cand-btn" data-ho-pick="' + escHtml(it.preId) + '"' + (extraAttr || '') + '><b>' + escHtml(preItemFullName_(it)) + '</b>' +
+  return '<button type="button" class="pre-cand-btn" data-ho-pick="' + escHtml(it.preId) + '"' + (extraAttr || '') + '><b>' + escHtml(preItemFullName_(it)) + '</b>' + hoNoteNameBadge_(it) +
     '<span class="muted"> · ' + escHtml(bits.join(' · ')) + '</span></button>';
 }
 // "ฟอร์มว่าง ยกเว้น HN" (D1) — ห้ามแก้ความหมาย isMainFormDraftEmpty_ เดิม · ignoreName = ช่องชื่อเป็นข้อความค้นอยู่ (D2) ไม่นับเป็นร่าง
@@ -11663,6 +11712,8 @@ function hoRenderArriveBar_() {
   if (it && hoKindOf_(it) === 'medcert') {
     s = '⚠ นัด' + hoKindLabel_(it) + ' — เลือก ใบรับรองแพทย์ทั่วไป / ใบรับรองแพทย์มี Lab · ' + s;
   }
+  var nnLabel = hoNoteNameLabel_(hoNoteName_(it)); // รอบ 180
+  if (nnLabel) s = '⚠ ' + nnLabel + ' · ' + s;
   if (txt) txt.textContent = s;
   bar.hidden = false;
 }
@@ -11695,7 +11746,8 @@ function startPreArrive_(item, opts) {
   setProgramSet(isSundayProgram_(prog) ? 'sun' : 'week', { silent: true });
   document.querySelectorAll('input[name="program"]').forEach(function (r) { r.checked = !!prog && (r.value === prog); });
   applyPelvicsunBtn_(); // รอบ 124 (fix 2): นัดโปรแกรม pelvicsun มา ⇒ ปุ่มซ่อนอยู่ ต้องปลดติ๊กที่ค้าง (ไม่ยกเว้นการมาถึง · ยกเว้นเฉพาะ preEdit) — ผู้ใช้เลือกชนิดตรวจภายในในแผง Lab
-  var g = genderFromThai(f.gender || item.gender);
+  var noteName = hoNoteName_(item); // รอบ 180: ไม่มี HN และช่องชื่อไม่ใช่ชื่อคน ⇒ ใช้ชื่อจากหมายเหตุ
+  var g = genderFromThai(f.gender || item.gender || (noteName ? noteName.gender : ''));
   document.querySelectorAll('input[name="gender"]').forEach(function (r) { r.checked = (r.value === g); });
   setGenderAutoHint(false);
   updatePelvicSection(!!prog, g);
@@ -11709,6 +11761,7 @@ function startPreArrive_(item, opts) {
   qs('patientName').value = central ? '' : (f.patientName || item.patientName || '');
   qs('patientHn').value = central ? '' : (f.patientHn || item.patientHn || '');
   qs('patientPrefix').value = central ? '' : (f.patientPrefix || item.patientPrefix || '');
+  if (noteName) { qs('patientName').value = noteName.name; qs('patientPrefix').value = noteName.prefix; }
   if (typedHn) { // รอบ 87 (D1): HN ที่พิมพ์/สแกนไม่ถูกล้างตอน resetLogForm · F4: ถ้าตรงกับ HN ของรายการ (normDupHn_) ใช้รูปแบบมาตรฐานของรายการ (AB7777 ไม่ใช่ ab7777)
     var itemHn = String(f.patientHn || item.patientHn || '').trim();
     if (opts.mode === 'hn' || !itemHn) qs('patientHn').value = (itemHn && normDupHn_(itemHn) === normDupHn_(typedHn)) ? itemHn : typedHn;
@@ -14817,13 +14870,18 @@ function applyCuNoteServerDoctor_(recordId, resp, sentDoctor) {
 }
 
 // รอบ 179 (รีวิว m1): รีเฟรชเบื้องหลังตอนกำลังพิมพ์เปลี่ยนแค่ CU_CACHE (คนละ object กับ LAST_CU_RECORDS) ⇒ คัดลอกช่องที่เพิ่งบันทึกไปด้วย ไม่งั้นแถบผู้นับชุดตรวจเห็นว่ายังขาด
-var CU_NOTE_SYNC_KEYS_ = ['doctorName', 'noDoctor', 'consult', 'consultCount', 'consultNote', 'sentDate', 'resendList', 'resendDate', 'pelvicSentDate', 'pelvicResendList', 'pelvicResendDate', 'receivedDate', 'noShow', 'pickupCalls', 'pelvicMethod', 'pickupDate', 'gynDate', 'labTrack', 'noOpdCard'];
-function cuSyncCacheRec_(recordId) {
+var CU_NOTE_SYNC_KEYS_ = ['doctorName', 'noDoctor', 'consult', 'consultCount', 'consultNote', 'sentDate', 'resendList', 'resendDate', 'pelvicSentDate', 'pelvicResendList', 'pelvicResendDate', 'receivedDate', 'noShow', 'pickupCalls', 'pelvicMethod', 'pickupDate', 'gynDate', 'labTrack', 'noOpdCard', 'deliveryMethod'];
+// รอบ 180 (รีวิว R1): ใช้ค่าจากคำตอบเซิร์ฟเวอร์ก่อน — ค่าบนจออาจเก่ากว่าแคชเมื่ออีกจุดแก้คนเดียวกัน
+function cuSyncCacheRec_(recordId, resp) {
+  var src = (resp && resp.record && typeof resp.record === 'object') ? resp.record : (resp || {});
   var rec = findCuRecord(recordId);
   if (!rec || !CU_CACHE || !CU_CACHE.records || CU_CACHE.records === LAST_CU_RECORDS) return;
   CU_CACHE.records.forEach(function (c) {
     if (!c || c === rec || c.recordId !== recordId) return;
-    CU_NOTE_SYNC_KEYS_.forEach(function (k) { if (Object.prototype.hasOwnProperty.call(rec, k)) c[k] = rec[k]; });
+    CU_NOTE_SYNC_KEYS_.forEach(function (k) {
+      if (src[k] !== undefined) c[k] = src[k];
+      else if (Object.prototype.hasOwnProperty.call(rec, k)) c[k] = rec[k];
+    });
   });
 }
 
@@ -15023,7 +15081,7 @@ function performCuNoteUndo_(recordId, oldValues, flags, label) {
       }
       // รอบ 41 (W3): ให้ชื่อแพทย์ที่เซิร์ฟเวอร์คืนมา (อาจเป็นชื่อที่กัปตันเติมไว้) ชนะค่าที่เลิกทำถ้าต่างกัน — ก่อน rerender กล่อง
       applyCuNoteServerDoctor_(recordId, resp, oldValues.doctorName);
-      if (typeof cuSyncCacheRec_ === 'function') cuSyncCacheRec_(recordId);
+      if (typeof cuSyncCacheRec_ === 'function') cuSyncCacheRec_(recordId, resp);
       rerenderCuBoxAfterUndo_(recordId);
       cuRefreshOpdBadge_(recordId); // รอบ 157
       if (CU_CACHE.records && CU_LOADED_DATE && CU_CACHE.key === CU_LOADED_DATE) {
@@ -15252,7 +15310,7 @@ function maybeSaveCuNote(recordId, doctorInput, consultChk, consultCountInput, n
       }
       // รอบ 41 (W3): แสดงผลจากค่าที่เซิร์ฟเวอร์คืนมา — ชื่อแพทย์ที่กัปตันเติมไว้ระหว่างที่หน้าเปิดค้างโผล่ทันที (ไม่ถูกค่าว่างของหน้านี้ทับ)
       applyCuNoteServerDoctor_(recordId, resp, doctorName);
-      if (typeof cuSyncCacheRec_ === 'function') cuSyncCacheRec_(recordId);
+      if (typeof cuSyncCacheRec_ === 'function') cuSyncCacheRec_(recordId, resp);
       // 🐞 2026-09-22: ใบ A4 (แบบตาราง/แบบการ์ด) ถูกวาดครั้งเดียวตอนโหลด แล้ว showCuView() แค่สลับการมองเห็น
       // ⇒ แก้ค่าในรายชื่อแล้วกด "แบบตาราง" จะเห็น/พิมพ์ค่าเก่า (เจอกับ "นัดรับวันที่" — แก้เป็น 9 ต.ค. แต่ใบ A4 ยังเป็น 25 ก.ย.)
       // rec เป็น object ตัวเดียวกับใน CU_CACHE.records อยู่แล้ว ⇒ วาดตาราง+การ์ดใหม่จากแคชพอ
