@@ -4055,8 +4055,31 @@ function guardBothBreastCheck_(id) {
 // รอบ 66: ติ๊ก MMG/U/S ผ่านด่านเดิมทั้งหมดแล้ว (guard*) ค่อยให้ syncMedLabSoloPrice_ ตัดสินใส่ราคาเดี่ยว (เฉพาะตอนติ๊กจริงทางนี้)
 function onSpecialRegChange(id) {
   guardSpecialRegUncheck(id); guardBothBreastCheck_(id);
-  var regCbNow = qs('sp_reg_' + id);
+  if (typeof syncEye3dConsult_ === 'function') syncEye3dConsult_(id); // รอบ 181 · typeof guard: เทสต์ extract ฟังก์ชันเข้า vm
   syncMedLabSoloPrice_({ ticked: id }); onServiceFieldChange();
+}
+// รอบ 181 (เจ้าของ 2026-12-22): ติ๊กสายตา 3 มิติ ⇒ ติ๊ก Consult จักษุ (D01) ให้เอง (เอาออกเองได้) · ปลดสายตา 3 มิติ ⇒ ปลด D01 เฉพาะที่ระบบติ๊กให้ในรอบนี้
+function syncEye3dConsult_(id) {
+  var cb = qs('sp_reg_' + id);
+  if (id === 'eye_3d' && cb) {
+    var v3 = qs('sp_reg_vision3d'), v3Row = qs('sp_row_vision3d');
+    if (v3 && !v3.disabled && !(v3Row && v3Row.hidden)) {
+      if (cb.checked && !v3.checked) {
+        v3.checked = true; v3.setAttribute('data-auto-eye3d', '1');
+        v3.dispatchEvent(new Event('change', { bubbles: true }));
+        showToast('ติ๊ก พบจักษุแพทย์ (Consult eye D01) ให้แล้ว');
+      } else if (!cb.checked && v3.checked && v3.getAttribute('data-auto-eye3d') === '1') {
+        v3.checked = false; v3.removeAttribute('data-auto-eye3d');
+        v3.dispatchEvent(new Event('change', { bubbles: true }));
+        showToast('เอา พบจักษุแพทย์ (Consult eye D01) ที่ระบบติ๊กให้ออกแล้ว'); // รอบ 181 (ผู้ตรวจ m1)
+      }
+    }
+  }
+  if (id === 'vision3d' && cb && !cb.checked) cb.removeAttribute('data-auto-eye3d');
+}
+function clearEye3dAutoFlag_() {
+  var v3 = qs('sp_reg_vision3d');
+  if (v3) v3.removeAttribute('data-auto-eye3d');
 }
 
 /* รอบ 87 (D16): แผง "ใบรับรองแพทย์มี Lab" — ส่งตรวจพิเศษ (เงาของ "ลงชื่อไว้") + ด่านลืมติ๊ก
@@ -4730,6 +4753,7 @@ function applySundayClosedSends_() {
     if (sunday && editing && saved.indexOf(id) !== -1) hide = false; // แถวเดิมมี id นี้ ⇒ คงไว้
     if (sunday && !editing && cb && cb.checked) {
       cb.checked = false;
+      cb.removeAttribute('data-auto-eye3d'); // รอบ 181 (ผู้ตรวจ n1): ปลดด้วยโค้ดไม่ยิง change ⇒ ล้างธง "ระบบติ๊ก D01 ให้" เอง
       ['sp_prep_', 'sp_sent_', 'sp_back_'].forEach(function (pf) { var x = qs(pf + id); if (x) x.checked = false; });
       unticked.push(((typeof SPECIAL_SEND_BY_ID !== 'undefined' && SPECIAL_SEND_BY_ID[id]) || {}).name || id);
     }
@@ -6768,6 +6792,7 @@ function resetLogForm() {
   // ว่าตรงกับค่าที่เคยเติมไว้ก่อนล้างร่าง แล้วโดนเขียนทับโดยไม่ตั้งใจ)
   STATE.lastAutoCheckupAmount = null;
   STATE.lastPricingKey = null;
+  if (typeof clearEye3dAutoFlag_ === 'function') clearEye3dAutoFlag_(); // รอบ 181 (ผู้ตรวจ M1): ล้างร่าง/บันทึกเสร็จ ⇒ ธง "ระบบติ๊ก D01 ให้" ห้ามค้างไปคนถัดไป
   resetMedLabSoloState_(); // รอบ 66: ล้างร่าง/บันทึกเสร็จ ⇒ ล้างธง "ระบบใส่ราคา MMG/U/S เดี่ยว"
   var checkupStdHintResetEl = qs('checkupStandardPriceHint');
   if (checkupStdHintResetEl) { checkupStdHintResetEl.hidden = true; checkupStdHintResetEl.textContent = ''; }
@@ -7352,6 +7377,7 @@ function enterEditMode(rec) {
     var regCb = qs('sp_reg_' + item.id);
     if (regCb) regCb.checked = specialRegIds.indexOf(item.id) !== -1;
   });
+  if (typeof clearEye3dAutoFlag_ === 'function') clearEye3dAutoFlag_(); // รอบ 181 (ผู้ตรวจ M1): D01 ของแถวเก่า = ข้อมูลที่บันทึกแล้ว ไม่ใช่ที่ระบบเพิ่งติ๊กให้
 
   var labAmount = rec.medCertLabAmount || 0;
   qs('medCert5').value = rec.medCert5 || 0;
@@ -12857,7 +12883,7 @@ function rerenderCuViews() {
 /* =========================================================================
    รอบ 171 (เจ้าของ 2026-12-15) — แจ้งเตือนข้อมูลไม่ครบ ในรายชื่อตรวจสุขภาพ (หน้าจอล้วน · ไม่พิมพ์ · ไม่บล็อกการบันทึก)
    ชนิด: checkup = มีโปรแกรมแต่ช่องทางผลตรวจสุขภาพว่าง · pelvic = ตรวจภายในแต่ช่องทางผลตรวจภายในว่าง ·
-   pickup = รอรับ/นัดรับ ยังไม่ลงรับ (ไม่นับแถวติ๊ก ไม่มารับ) · doctor = ไม่มีชื่อแพทย์ (และไม่ได้ติ๊ก ไม่ได้พบแพทย์)
+   pickup = รอรับ ยังไม่ลงรับ (ไม่นับแถวติ๊ก ไม่มารับ · รอบ 181: ไม่นับนัดรับวันที่) · doctor = ไม่มีชื่อแพทย์ (และไม่ได้ติ๊ก ไม่ได้พบแพทย์)
    แถวยกเลิก/pelvicsun ไม่อยู่ในชุด rows ของหน้านี้อยู่แล้ว (checkupTableRows) · คำนวณจากข้อมูลในหน่วยความจำ ไม่ยิง API
    ========================================================================= */
 var CU_WARN_KINDS_ = [
@@ -12875,7 +12901,7 @@ function cuWarnKindsOf_(rec) {
   if (isPelvicOnlyProgram_(rec.program)) return out;
   if (rec.program && !rec.deliveryMethod) out.push('checkup');
   if (isPelvicChosen_(rec.pelvic) && !rec.pelvicMethod) out.push('pelvic');
-  if (PICKUP_METHODS.indexOf(rec.deliveryMethod) !== -1 && !rec.receivedDate && !rec.noShow) out.push('pickup');
+  if (rec.deliveryMethod === 'รอรับด้วยตนเอง' && !rec.receivedDate && !rec.noShow) out.push('pickup'); // รอบ 181 (เจ้าของ 2026-12-22): นัดรับวันที่ที่ยังไม่รับ ไม่นับ "รอรับยังไม่ลงรับ"
   if (!cuDoctorCellText_(rec) && rec.noDoctor !== true) out.push('doctor');
   return out;
 }
@@ -12956,7 +12982,7 @@ function cuMissingDoctorLabels_(rows) {
 
 /* =========================================================================
    รอบ 179 (เจ้าของ 2026-12-19) — ผู้นับชุดตรวจรายวัน (#cuCounterBar) + กล่องสรุปแยกตามห้อง (.cu-sum)
-   เคสครบ (cuCounterGapsOf_) ต้องตรงกับ setCounterGapsOf_ ฝั่ง สถิติบริการ.js เป๊ะ · ⚠ ไม่เหมือน cuWarnKindsOf_ (pickup ของแถบเตือนนับ "นัดรับ" ด้วย)
+   เคสครบ (cuCounterGapsOf_) ต้องตรงกับ setCounterGapsOf_ ฝั่ง สถิติบริการ.js เป๊ะ · รอบ 181: pickup ของแถบเตือน (cuWarnKindsOf_) ไม่นับ "นัดรับ" แล้วเหมือนกัน
    ========================================================================= */
 var CU_COUNTER_POINT_ = 'จุดนับชุดตรวจ';
 var CU_COUNTER_GAP_TEXT_ = {
@@ -16308,11 +16334,10 @@ function mcRowHtml_(rec) {
   var id = String(rec.recordId || '');
   var name = String(rec.patientName || '').trim();
   var nameHtml = '';
-  if (name) nameHtml = escHtml(String(rec.patientPrefix || '') + name);
-  else if (mcNeedsName_(rec)) {
-    nameHtml = '<span class="mc-badge" data-mc-noname="1">ยังไม่มีชื่อ</span>' +
-      '<button type="button" class="btn small no-print" data-mc-edit="' + escHtml(id) + '">✏ แก้ไข</button>';
-  }
+  if (name) nameHtml = escHtml(String(rec.patientPrefix || '') + name) + ' ';
+  else if (mcNeedsName_(rec)) nameHtml = '<span class="mc-badge" data-mc-noname="1">ยังไม่มีชื่อ</span>';
+  // รอบ 181 (เจ้าของ 2026-12-22): ✏ แก้ไข ทุกแถว (เดิมเฉพาะแถวยังไม่มีชื่อ) — หน้าต่างแก้ไขตัวเดียวกับหน้ายอดบริการ
+  nameHtml += '<button type="button" class="btn small no-print" data-mc-edit="' + escHtml(id) + '">✏ แก้ไข</button>';
   var doctor = String(rec.doctorName || '');
   return '<tr data-mc-row="' + escHtml(id) + '">' +
     '<td>' + escHtml(rec.queue || '') + '</td>' +
@@ -22778,7 +22803,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // เจ้าของสั่ง 2026-09-15: "แบบตาราง/แบบการ์ด กดดูได้เลย แยกอิสระจากกัน" ⇒ ผ่าน showCuView() ทั้งคู่
   // (โหลดเองถ้ายังไม่มีข้อมูลของวันนี้ / สลับเฉย ๆ ถ้ามีแล้ว) — ส่วน "ดูรายชื่อ" เป็นปุ่ม "โหลด/รีเฟรช" ยิงใหม่เสมอ ไม่ใช้แคช
-  qs('btnCuLoad').addEventListener('click', function () { loadCheckupTable('list'); }); // รอบ 8 (B7)
+  qs('btnCuLoad').addEventListener('click', function () { if (CU_VIEW === 'gyn') loadGynList(); else loadCheckupTable('list'); }); // รอบ 8 (B7) · รอบ 181: อยู่รายชื่อตรวจนรีเวช ⇒ โหลดรายชื่อนรีเวชใหม่ ไม่สลับไปตรวจสุขภาพ
   if (typeof mcInit_ === 'function') mcInit_(); // รอบ 163: ผูกหน้า 📄 รายชื่อใบรับรองแพทย์
   if (typeof gynDueInit_ === 'function') gynDueInit_(); // รอบ 158: ฟัง HN/ชื่อ + ปุ่มของแถบนัดตรวจภายใน
   // รอบ 119ช: เปลี่ยนวันระหว่างอยู่มุมมองรายชื่อส่งนรีเวช ⇒ โหลดใหม่ (มุมมองอื่นยังต้องกด "ดูรายชื่อ" เหมือนเดิม)
