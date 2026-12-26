@@ -3106,6 +3106,15 @@ function spBoardMmgTypeLabel_(rec, capMode) {
   return hasMmg ? 'MMG' : 'U/S breast';
 }
 
+// รอบ 182 (เจ้าของ 2026-12-26): ป้ายข้างชื่อในแท็บ EYE (D01) แบบเดียวกับ MMG — บอกรายการตรวจตาที่ติ๊กจริงของคนนั้น
+// ไม่ได้ติ๊กรายการตรวจตาเลย (consult อย่างเดียว) ⇒ 'Consult จักษุแพทย์'
+function spBoardEyeTypeLabel_(rec) {
+  var reg = (rec && rec.specialReg) || [];
+  var names = [['eye_3d', 'ตรวจสายตา 3 มิติ'], ['eye_test', 'สายตา'], ['color_blind', 'ตาบอดสี']]
+    .filter(function (x) { return reg.indexOf(x[0]) !== -1; }).map(function (x) { return x[1]; });
+  return 'Consult ' + (names.length ? names.join(', ') : 'จักษุแพทย์');
+}
+
 // นิยาม 3 ตัวเลขตาม SPEC หัวข้อ 3.2 เป๊ะ — ห้ามตีความเอง ห้าม union specialReg ซ้ำ (เซิร์ฟเวอร์ทำให้แล้ว)
 // รอบ 29 (S7) W7 (ข้อ 7): แท็บ mmg นับรวมคนที่ลงชื่อ mmg หรือ us_breast (นับคนละ 1 แม้ลงทั้งคู่) —
 // prep/sent/back ของคนนั้นเช็คด้วย id ตาม spBoardIdForPerson() เสมอ (มี mmg ⇒ ใช้ mmg เสมอ)
@@ -12084,7 +12093,8 @@ function appendSpPeopleCards_(container, rows, tabId) {
     // รอบ 29 (S7) W7 (ข้อ 7): ป้ายเล็กบอกชนิด — เฉพาะแท็บ mmg เท่านั้น (MMG/U/S Breast/MMG + U/S Breast)
     // รอบ 35 (W3, 2026-09-30): โหมดแคป (ถอดแล้ว รอบ 98) ⇒ ป้ายมีรหัส DF ต่อท้าย · ออกจากโหมดแคปกลับเป็นป้ายสั้น
     // รอบ 82 (ก้อน A): แท็บ mmg เป็นโหมดแคปถาวร ⇒ ป้ายมีรหัส DF เสมอ · รอบ 98: ถอดปุ่มโหมดแคปแล้ว หน้านี้ยังเหมือนเดิม
-    var typeTagHtml = (tabId === 'mmg') ? ('<span class="sp-board-type-tag">' + escHtml(spBoardMmgTypeLabel_(rec, true)) + '</span>') : '';
+    var typeTag = tabId === 'mmg' ? spBoardMmgTypeLabel_(rec, true) : (tabId === 'vision3d' ? spBoardEyeTypeLabel_(rec) : ''); // รอบ 182: + แท็บ EYE
+    var typeTagHtml = typeTag ? ('<span class="sp-board-type-tag">' + escHtml(typeTag) + '</span>') : '';
     var isPrep = (rec.specialPrep || []).indexOf(effId) !== -1;
     if (tabId === 'mmg' && isPrep) card.className += ' is-prep'; // รอบ 82 (ก้อน A): ส่งรายชื่อแล้ว ⇒ กรอบเขียว
     // รอบ 9.2 — renderSpPeopleCards() rebuild การ์ดใหม่ทั้งหมดทุกครั้ง ⇒ ตัวบอก "กำลังบันทึก…" ต้องอ่านจาก
