@@ -1133,6 +1133,8 @@
   .cu-counter-bar[hidden] { display: none; }
   .cu-counter-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .cu-counter-bar .btn.cu-counter-btn, .cu-counter-bar .btn.cu-counter-day { min-height: 44px; } /* .btn.small = 32px มี specificity สูงกว่า class เดี่ยว */
+  .cu-counter-bar select.cu-counter-pick { width: auto; min-width: 0; max-width: 100%; flex: 0 1 240px; min-height: 44px; font-size: 16px; } /* รอบ 186 */
+  .cu-counter-bar select.cu-counter-pick.bad { border: 2px solid #C62828; }
   .cu-counter-gap { margin-top: 4px; color: #7A1010; font-size: 14px; overflow-wrap: anywhere; }
   .cu-counter-warn { margin-top: 4px; color: #8E0000; font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
   .cu-counter-miss { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: #7A1010; font-weight: 700; }
@@ -8017,7 +8019,7 @@ function onSaveQueueGynArrive_(id) {
         if (typeof gynDueRender_ === 'function') gynDueRender_();
       }
       if (typeof GYN_ALL_ROWS_ !== 'undefined' && typeof GYN_SHOWN_DATE !== 'undefined' && GYN_SHOWN_DATE === due.gynDate) {
-        GYN_ALL_ROWS_.forEach(function (r) { if (r && r.recordId === due.recordId) r.gynArrived = saved; });
+        GYN_ALL_ROWS_.concat(typeof GYN_PAST_SUN_ !== 'undefined' ? GYN_PAST_SUN_ : []).forEach(function (r) { if (r && r.recordId === due.recordId) r.gynArrived = saved; });
         if (CU_VIEW === 'gyn' && GYN_ROWS_READY_ && typeof renderGynArrivedBox_ === 'function') renderGynArrivedBox_();
       }
     } else {
@@ -13083,7 +13085,18 @@ function cuCounterGapText_(list) {
   return shown;
 }
 // สถานะผูกกับ วันที่ + จุด + seq: คำตอบของวัน/จุดเก่า ⇒ ทิ้ง
-var CU_COUNTER = { seq: 0, date: '', point: '', status: 'none', name: '', missing: [], sending: false };
+var CU_COUNTER = { seq: 0, date: '', point: '', status: 'none', name: '', missing: [], sending: false, pick: '', pickBad: false };
+// รอบ 186 (เจ้าของ 2026-12-27): เลือกชื่อผู้นับข้างปุ่ม (รายชื่อเดียวกับผู้บันทึก) · เริ่มว่างทุกครั้ง · เปลี่ยนวัน/จุด ⇒ ว่าง · รีเฟรชวันเดิม ⇒ คงไว้
+function cuCounterPick_() {
+  return (STATE.staffList || []).indexOf(CU_COUNTER.pick) !== -1 ? CU_COUNTER.pick : '';
+}
+function cuCounterPickHtml_() {
+  var cur = cuCounterPick_();
+  return '<select class="cu-counter-pick' + (CU_COUNTER.pickBad && !cur ? ' bad' : '') + '" data-cu-counter-pick="1" aria-label="ชื่อผู้นับชุดตรวจ"' + (CU_COUNTER.sending ? ' disabled' : '') + '>' +
+    '<option value="">— เลือกชื่อผู้นับ —</option>' + (STATE.staffList || []).map(function (n) {
+      return '<option value="' + escHtml(n) + '"' + (n === cur ? ' selected' : '') + '>' + escHtml(n) + '</option>';
+    }).join('') + '</select>';
+}
 var CU_COUNTER_UNSUPPORTED_ = false; // เซิร์ฟเวอร์เก่าไม่รู้จัก action ⇒ ซ่อนแถบ
 function cuCounterDayLabel_(ymd) {
   var p = String(ymd || '').split('-');
@@ -13120,7 +13133,9 @@ function renderCuCounterBar_(rows, dateStr) {
       if (gaps.length) extra = '<div class="cu-counter-warn">⚠ มีข้อมูลขาดหลังลงชื่อ ' + gaps.length + ' ราย: ' + escHtml(cuCounterGapText_(gaps)) + '</div>';
     } else if (rows.length > 0 && dateStr <= todayStr()) {
       var dis = (gaps.length > 0 || st.sending) ? ' disabled' : '';
-      line += '<button type="button" class="btn small cu-counter-btn cu-counter-sign" data-cu-counter-sign="1"' + dis + '>' + (gaps.length ? '' : '✔ ') + 'นับเรียบร้อย</button>';
+      if (!gaps.length) line += cuCounterPickHtml_();
+      line += '<button type="button" class="btn small cu-counter-btn cu-counter-sign" data-cu-counter-sign="1"' + dis + '>' + (gaps.length || !cuCounterPick_() ? '' : '✔ ') + 'นับเรียบร้อย</button>';
+      if (!gaps.length && st.pickBad && !cuCounterPick_()) extra = '<div class="cu-counter-warn" role="alert">⚠ กรุณาเลือกชื่อผู้นับก่อน</div>';
       if (gaps.length) extra = '<div class="cu-counter-gap">ยังขาด ' + gaps.length + ' ราย: ' + escHtml(cuCounterGapText_(gaps)) + '</div>';
     } else {
       line += 'ยังไม่ลงชื่อ';
@@ -13139,6 +13154,7 @@ function renderCuCounterBar_(rows, dateStr) {
 function loadCuCounter_(dateStr) {
   var curPoint = STATE.point || '';
   var seq = ++CU_COUNTER.seq;
+  if (CU_COUNTER.date !== dateStr || CU_COUNTER.point !== curPoint) { CU_COUNTER.pick = ''; CU_COUNTER.pickBad = false; } // รอบ 186
   CU_COUNTER.date = dateStr; CU_COUNTER.point = curPoint; CU_COUNTER.status = 'loading'; CU_COUNTER.name = ''; CU_COUNTER.missing = [];
   cuCounterRerender_();
   var payload = { staffKey: STATE.staffKey, date: dateStr, withMissing: true };
@@ -13165,7 +13181,7 @@ function cuCounterOnContextChange_() {
   if (CU_LOADED_DATE) loadCuCounter_(dateStr); else cuCounterRerender_();
 }
 function cuCounterReset_() {
-  CU_COUNTER.seq++; CU_COUNTER.status = 'none'; CU_COUNTER.name = ''; CU_COUNTER.missing = []; CU_COUNTER.date = '';
+  CU_COUNTER.seq++; CU_COUNTER.status = 'none'; CU_COUNTER.name = ''; CU_COUNTER.missing = []; CU_COUNTER.date = ''; CU_COUNTER.pick = ''; CU_COUNTER.pickBad = false;
   var bar = qs('cuCounterBar');
   if (bar) { bar.innerHTML = ''; bar.removeAttribute('data-has'); bar.hidden = true; }
 }
@@ -13174,14 +13190,15 @@ function cuCounterSign_() {
   var date = CU_COUNTER.date;
   if (!date || date !== ((qs('cuDate').value) || todayStr())) return;
   if (!STATE.point || !STATE.staffName) { showToast(NEED_POINT_STAFF_MSG_); return; }
-  if (!window.confirm('ลงชื่อ ' + STATE.staffName + ' เป็นผู้นับชุดตรวจ วันที่ ' + formatThaiDate(date) + ' ?')) return;
+  var who = cuCounterPick_(); // รอบ 186: ชื่อที่เลือกข้างปุ่ม ไม่ใช่ผู้บันทึกของเครื่อง · ไม่มี confirm
+  if (!who) { CU_COUNTER.pickBad = true; cuCounterRerender_(); return; }
   var pointAtSend = STATE.point;
   CU_COUNTER.sending = true;
   cuCounterRerender_();
-  return apiCall('setCounterSign', { staffKey: STATE.staffKey, staffName: STATE.staffName, point: pointAtSend, date: date }).then(function (resp) {
+  return apiCall('setCounterSign', { staffKey: STATE.staffKey, staffName: who, point: pointAtSend, date: date }).then(function (resp) {
     CU_COUNTER.sending = false;
     if (resp && resp.status === 'ok') {
-      if (CU_COUNTER.date === date && CU_COUNTER.point === pointAtSend && CU_COUNTER.status === 'ok') CU_COUNTER.name = String(resp.name || STATE.staffName);
+      if (CU_COUNTER.date === date && CU_COUNTER.point === pointAtSend && CU_COUNTER.status === 'ok') { CU_COUNTER.name = String(resp.name || who); CU_COUNTER.pick = ''; }
       if (CU_COUNTER.point === pointAtSend) CU_COUNTER.missing = CU_COUNTER.missing.filter(function (d) { return d !== date; });
       cuCounterRerender_();
     } else {
@@ -13194,6 +13211,7 @@ function cuCounterSign_() {
 function bindCuCounterBar_() {
   var bar = qs('cuCounterBar');
   if (!bar) return;
+  bar.addEventListener('change', onCuCounterPick_);
   bar.addEventListener('click', function (e) {
     var t = e.target;
     var sign = t && t.closest ? t.closest('[data-cu-counter-sign]') : null;
@@ -13207,6 +13225,13 @@ function bindCuCounterBar_() {
       if (dateEl && d) { dateEl.value = d; onCuDateChanged_(); }
     }
   });
+}
+function onCuCounterPick_(e) { // รอบ 186
+  if (!e.target || !e.target.matches || !e.target.matches('[data-cu-counter-pick]')) return;
+  CU_COUNTER.pick = e.target.value; CU_COUNTER.pickBad = false;
+  cuCounterRerender_();
+  var sel = document.querySelector('#cuCounterBar [data-cu-counter-pick]');
+  if (sel) sel.focus(); // วาดแถบใหม่แล้วโฟกัสไม่หาย (คีย์บอร์ด)
 }
 // ใบพิมพ์ 'data' เท่านั้น (ห้ามในใบเซ็นรับ): ต่อท้ายบล็อกนรีเวช
 function cuCounterFootHtml_(dateStr) {
@@ -16728,6 +16753,19 @@ function onGynImageClick_() {
 /* รอบ 141 (N1-N7): ค้นหาในรายชื่อนรีเวชด้วยช่อง #cuHnSearch เดิม · เก็บแถวที่เรียงแล้วแต่ยังไม่กรองไว้ใน GYN_ALL_ROWS_ แล้ววาดใหม่จากนี้ (ไม่ยิง gynList ซ้ำ)
    จับคู่ด้วย recordMatchesQuery() โดยแปลงแถวนรีเวชเป็นรูป record (ชื่อไม่รวมคำนำหน้า · แถววันอื่นไม่มีคิว) */
 var GYN_ALL_ROWS_ = [];
+// รอบ 187 (เจ้าของ 2026-12-27): วันอาทิตย์ที่ผ่านมาแล้ว ⇒ คนนัดจากวันอื่นขึ้นเฉพาะกล่อง "มาตรวจจากวันอื่น" ให้กด/ยกเลิก มาแล้ว ย้อนหลัง
+// แยกจาก GYN_ALL_ROWS_ เพื่อไม่เข้าตาราง/ใบพิมพ์/รูป/ยอด (กติการอบ 185) · วันอื่นว่างเสมอ
+var GYN_PAST_SUN_ = [];
+function gynArrivedRows_() {
+  return GYN_ALL_ROWS_.filter(function (r) { return r && r.otherDay; }).concat(GYN_PAST_SUN_);
+}
+function appendGynArrivedBox_(body) {
+  if (!gynFilterRows_(gynArrivedRows_()).length) return;
+  var arrHolder = document.createElement('div');
+  arrHolder.innerHTML = '<div class="gyn-arrived no-print" id="gynArrivedBox"></div>';
+  body.appendChild(arrHolder.firstChild);
+  renderGynArrivedBox_();
+}
 var GYN_ROWS_READY_ = false; // true = มีรายชื่อที่โหลดสำเร็จแล้วบนจอ (กำลังโหลด/โหลดล้ม ⇒ false ห้ามวาดทับ)
 function gynRowToRecord_(r) {
   return { queue: r.otherDay ? '' : r.queue, patientHn: r.hn, patientName: r.name };
@@ -16750,6 +16788,7 @@ function renderGynFiltered_(dateStr) {
   var all = GYN_ALL_ROWS_;
   if (!all.length) {
     body.innerHTML = '<p class="muted">ไม่มีรายชื่อตรวจนรีเวชวันที่ ' + escHtml(formatThaiDate(dateStr)) + '</p>';
+    appendGynArrivedBox_(body); // รอบ 187
     return;
   }
   var q = cuSearchQuery();
@@ -16760,6 +16799,7 @@ function renderGynFiltered_(dateStr) {
       '<div class="row no-print" style="margin-top:10px;"><button type="button" class="btn" id="btnGynPrint">🖨 พิมพ์รายชื่อตรวจนรีเวช (ทั้งวัน)</button></div>';
     var pb0 = qs('btnGynPrint');
     if (pb0) pb0.addEventListener('click', function () { try { window.print(); } catch (e) { /* DOM จำลอง */ } });
+    appendGynArrivedBox_(body); // รอบ 187
     return;
   }
   // รอบ 141 (N9): ปุ่มรูปอยู่แถวเดียวกับปุ่มพิมพ์ (ขวาของปุ่มพิมพ์) · วาดเฉพาะเมื่อมีแถว
@@ -16772,12 +16812,7 @@ function renderGynFiltered_(dateStr) {
   var pb = qs('btnGynPrint');
   if (pb) pb.addEventListener('click', function () { try { window.print(); } catch (e) { /* ไม่มีหน้าต่างพิมพ์ (DOM จำลอง) */ } });
   // รอบ 148: กล่อง "มาตรวจจากวันอื่น" (no-print) ต่อจากแถวปุ่ม — ตามคำค้น (ใช้ชุด sorted ที่กรองแล้ว) · ไม่มีแถววันอื่น ⇒ ไม่วาด
-  if (sorted.some(function (r) { return r && r.otherDay; })) {
-    var arrHolder = document.createElement('div');
-    arrHolder.innerHTML = '<div class="gyn-arrived no-print" id="gynArrivedBox"></div>';
-    body.appendChild(arrHolder.firstChild);
-    renderGynArrivedBox_();
-  }
+  appendGynArrivedBox_(body);
   // รอบ 122b: กล่องแก้ผลตรวจภายในเฉพาะแถว pelvicsun (no-print ทั้งก้อน ⇒ ไม่ติดใบพิมพ์/รูป PNG)
   var editRecs = sorted.map(function (r) { return GYN_PELVIC_RECS_[r.recordId]; }).filter(function (x) { return !!x; });
   if (editRecs.length) {
@@ -16829,7 +16864,7 @@ function gynArrivedBoxHtml_(rows) {
 function renderGynArrivedBox_() {
   var box = qs('gynArrivedBox');
   if (!box) return;
-  var rows = gynFilterRows_(GYN_ALL_ROWS_).filter(function (r) { return r && r.otherDay; });
+  var rows = gynFilterRows_(gynArrivedRows_());
   if (!rows.length) { if (box.parentNode) box.parentNode.removeChild(box); return; }
   box.innerHTML = gynArrivedBoxHtml_(rows);
   Array.prototype.forEach.call(box.querySelectorAll('.gyn-arrived-btn'), function (btn) {
@@ -16839,7 +16874,7 @@ function renderGynArrivedBox_() {
 function onGynArrivedClick_(recordId) {
   if (!recordId || GYN_ARRIVED_BUSY_[recordId]) return;
   var row = null;
-  GYN_ALL_ROWS_.forEach(function (r) { if (r && r.recordId === recordId) row = r; });
+  gynArrivedRows_().forEach(function (r) { if (r.recordId === recordId) row = r; });
   if (!row) return;
   var dateAtClick = GYN_SHOWN_DATE;
   var want = row.gynArrived !== dateAtClick; // m1: ค่าค้างวันอื่น ⇒ กดครั้งแรก = มาแล้ววันนี้
@@ -16849,7 +16884,7 @@ function onGynArrivedClick_(recordId) {
     delete GYN_ARRIVED_BUSY_[recordId];
     if (resp && resp.status === 'ok') {
       if (GYN_SHOWN_DATE === dateAtClick) {
-        GYN_ALL_ROWS_.forEach(function (r) { if (r && r.recordId === recordId) r.gynArrived = (typeof resp.gynArrived === 'string') ? resp.gynArrived : (want ? dateAtClick : ''); });
+        gynArrivedRows_().forEach(function (r) { if (r.recordId === recordId) r.gynArrived = (typeof resp.gynArrived === 'string') ? resp.gynArrived : (want ? dateAtClick : ''); });
       }
     } else if (!resp || resp.message !== NEED_POINT_STAFF_MSG_) { // ด่าน signin ของ apiCall โชว์ toast เองแล้ว
       showToast((resp && resp.message) ? String(resp.message) : 'บันทึกไม่สำเร็จ — ลองใหม่');
@@ -17021,6 +17056,7 @@ function loadGynList() {
       });
       // รอบ 185 (เจ้าของ 2026-12-27): วันอาทิตย์ ⇒ คนที่นัดมาจากวันอื่นไม่ขึ้นรายชื่อนี้ (ติ๊ก "มาแล้ว" ที่แถบ #gynDueBar) · คนของวันนั้นเองขึ้นตามรอบ 122
       var gynRows = ymdIsSunday_(dateStr) ? respG.rows.filter(function (r) { return !(r && r.otherDay); }) : respG.rows;
+      GYN_PAST_SUN_ = (ymdIsSunday_(dateStr) && dateStr < todayStr()) ? respG.rows.filter(function (r) { return r && r.otherDay; }) : []; // รอบ 187
       renderGynRows_(dateStr, mergeGynRows_(gynRows, pelvicRows));
     } else {
       var b = qs('cuGynBody');
