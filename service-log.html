@@ -9758,7 +9758,7 @@ function onGynDueArrive_(recordId) {
       var saved = (typeof resp.gynArrived === 'string') ? resp.gynArrived : (want ? dateAtClick : '');
       if (GYN_DUE_.date === dateAtClick) GYN_DUE_.rows.forEach(function (r) { if (r.recordId === recordId) r.gynArrived = saved; });
       if (typeof GYN_ALL_ROWS_ !== 'undefined' && typeof GYN_SHOWN_DATE !== 'undefined' && GYN_SHOWN_DATE === dateAtClick) {
-        GYN_ALL_ROWS_.forEach(function (r) { if (r && r.recordId === recordId) r.gynArrived = saved; });
+        GYN_ALL_ROWS_.concat(typeof GYN_PAST_SUN_ !== 'undefined' ? GYN_PAST_SUN_ : []).forEach(function (r) { if (r && r.recordId === recordId) r.gynArrived = saved; });
         if (CU_VIEW === 'gyn' && GYN_ROWS_READY_ && typeof renderGynArrivedBox_ === 'function') renderGynArrivedBox_();
       }
       showToast(saved === dateAtClick ? 'บันทึกว่ามาแล้ว' : 'ยกเลิกมาแล้ว');
@@ -13147,7 +13147,8 @@ function renderCuCounterBar_(rows, dateStr) {
       }).join(' ') + '</div>';
     }
   }
-  bar.innerHTML = h;
+  // รอบ 188: HTML เท่าเดิม ⇒ ไม่วาดซ้ำ (กันดรอปดาวน์ชื่อผู้นับที่เปิดค้างอยู่หุบเอง) · ถูกล้างไปแล้ว ⇒ วาดใหม่
+  if (bar.cuHtml_ !== h || !bar.firstChild) { bar.innerHTML = h; bar.cuHtml_ = h; }
   bar.setAttribute('data-has', '1');
   bar.hidden = (CU_VIEW === 'gyn');
 }
