@@ -6410,7 +6410,7 @@ function validateForm(ctx) {
     // รอบ 27 (C3): "นัดรับวันที่" ห้ามวันเสาร์/วันหยุด — ใช้ข้อความเหตุผลเดียวกับที่ขึ้นใต้ช่อง/ในปฏิทิน
     msg = pickupClosedReason(ctx.pickupDate);
   } else if (typeof logGynDateShown_ === 'function' && logGynDateShown_() && logGynDateValue_() && gynDateReason_(logGynDateValue_(), logGynServiceDate_())) {
-    // รอบ 161 (W3): วันที่ไปตรวจภายในผิดกติกา (วันอาทิตย์ / ก่อนวันตรวจสุขภาพ) ⇒ บล็อกปุ่มบันทึก · เซิร์ฟเวอร์ตรวจซ้ำ
+    // รอบ 161 (W3): วันที่ไปตรวจภายในผิดกติกา (ก่อนวันตรวจสุขภาพ) ⇒ บล็อกปุ่มบันทึก · เซิร์ฟเวอร์ตรวจซ้ำ
     msg = gynDateReason_(logGynDateValue_(), logGynServiceDate_());
   // เจ้าของยกเลิกกติกา "วัคซีนบังคับ HN" เมื่อ 2026-09-21 (1 บันทึก = 1 คน อยู่แล้ว ไม่ต้องพึ่ง HN) — เดิมมีด่าน
   // ctx.vaccineOn && !ctx.patientHn อยู่ตรงนี้ ตอนนี้ลบทิ้งแล้ว (ด่านรูปแบบ HN ด้านล่างยังทำงานเหมือนเดิมถ้ากรอกมาผิด)
@@ -15254,7 +15254,7 @@ function maybeSaveCuNote(recordId, doctorInput, consultChk, consultCountInput, n
   // รอบ 27 (C3) — "นัดรับวันที่" ถูกแก้เป็นวันปิด (วันเสาร์/วันหยุด) ⇒ ไม่ยิง noteUpdate จนกว่าจะแก้
   // ⚠ เฉพาะตอนค่า "เปลี่ยนจริง" จากค่าที่บันทึกไว้ล่าสุดเท่านั้น — แถวเก่าที่มีวันนัดเป็นวันปิดอยู่แล้วโดยยังไม่ได้แก้
   // ต้องยังบันทึกช่องอื่นได้ปกติ (ต่างจากกติกาลำดับวันที่ข้างบนโดยเจตนา — เจ้าของตัดสินไว้ทั้งคู่แล้ว)
-  // รอบ 119ช (G10): "วันที่ไปตรวจภายใน" ผิดกติกา (ก่อนวันตรวจสุขภาพ/วันอาทิตย์) ⇒ เตือน ไม่ส่ง ไม่แก้ค่าในแคช — เฉพาะตอนค่าเปลี่ยนจริง
+  // รอบ 119ช (G10): "วันที่ไปตรวจภายใน" ผิดกติกา (ก่อนวันตรวจสุขภาพ) ⇒ เตือน ไม่ส่ง ไม่แก้ค่าในแคช — เฉพาะตอนค่าเปลี่ยนจริง
   if (hasGynDate && gynDate && gynDate !== recGynDate) {
     var gynBlockReason = gynDateReason_(gynDate, (rec && rec.date) || '');
     if (gynBlockReason) {
@@ -16585,10 +16585,10 @@ function ymdIsSunday_(ymd) {
   return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay() === 0;
 }
 // G10 ฝั่งเว็บ (คู่ขนานกับเซิร์ฟเวอร์): คืนข้อความเหตุผล หรือ null = ผ่าน · serviceDate = วันตรวจสุขภาพของแถว
+// รอบ 185 (เจ้าของ 2026-12-27): เลือกวันอาทิตย์ได้แล้ว
 function gynDateReason_(ymd, serviceDate) {
   if (!ymd) return null;
   if (serviceDate && ymd < serviceDate) return 'วันที่ไปตรวจภายในต้องไม่ก่อนวันตรวจสุขภาพ';
-  if (ymdIsSunday_(ymd)) return 'วันที่ไปตรวจภายในห้ามเป็นวันอาทิตย์';
   return null;
 }
 // คิว "C2" ก่อน "C10" — แยกอักษรนำ + เลข · ไม่มีเลข ⇒ ท้ายกลุ่ม
@@ -17019,7 +17019,9 @@ function loadGynList() {
       respT.records.forEach(function (rec) {
         if (rec && rec.recordId && pelvicRows.some(function (r) { return r.recordId === rec.recordId; })) GYN_PELVIC_RECS_[rec.recordId] = rec;
       });
-      renderGynRows_(dateStr, mergeGynRows_(respG.rows, pelvicRows));
+      // รอบ 185 (เจ้าของ 2026-12-27): วันอาทิตย์ ⇒ คนที่นัดมาจากวันอื่นไม่ขึ้นรายชื่อนี้ (ติ๊ก "มาแล้ว" ที่แถบ #gynDueBar) · คนของวันนั้นเองขึ้นตามรอบ 122
+      var gynRows = ymdIsSunday_(dateStr) ? respG.rows.filter(function (r) { return !(r && r.otherDay); }) : respG.rows;
+      renderGynRows_(dateStr, mergeGynRows_(gynRows, pelvicRows));
     } else {
       var b = qs('cuGynBody');
       var bad = isListResp_(respG, ['rows']) ? respT : respG;
