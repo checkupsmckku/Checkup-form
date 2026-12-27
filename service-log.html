@@ -420,6 +420,8 @@
   }
 
   /* รอบ 31C (2026-09-28) + รอบ 32 (2026-09-28, พิมพ์ชื่อเองทุกวัน): แถบ "แพทย์ที่ออกตรวจวันนี้" บนหน้ารายชื่อตรวจสุขภาพ */
+  #cuTopCard.cu-top-gyn #doctorsTodayBar, #cuTopCard.cu-top-gyn #cuUnreceivedOnlyRow,
+  #cuTopCard.cu-top-gyn #cuPelvicOnlyRow, #cuTopCard.cu-top-gyn .cu-print-row { display: none !important; } /* รอบ 183 */
   #doctorsTodayBar.dtb-warn { border-color: #F0C040; background: #FFF8E8; }
   .dtb-warn-text { color: #7A5A00; font-weight: 700; margin: 0 0 6px; }
   .dtb-collapsed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -865,6 +867,13 @@
   .pending-call-list { margin: 4px 0; font-size: 14px; }
   .pending-call-del { min-height: 44px; min-width: 44px; background: none; border: 0; color: #b42318; cursor: pointer; font-size: 16px; }
   .pending-name-link { background: none; border: 0; padding: 0; margin: 0; font: inherit; color: var(--primary); text-decoration: underline; text-align: left; cursor: pointer; }
+  /* รอบ 183: ชื่อกดแก้ไขได้ในแท็บ 📮 และ 📄 — พื้นที่แตะ >= 44px · ตอนพิมพ์เป็นข้อความธรรมดา */
+  @media screen {
+    #pendingTableWrap .pending-name-link, #medCertListScreen .pending-name-link {
+      display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; max-width: 100%; overflow-wrap: anywhere;
+    }
+  }
+  @media print { .pending-name-link { color: #000; text-decoration: none; } }
   .pending-bulk-bar {
     position: sticky; bottom: 0; z-index: 600; background: var(--surface); border-top: 2px solid var(--border);
     box-shadow: 0 -4px 12px rgba(26,30,64,.14); margin: 10px -12px 0; padding: 8px 12px; align-items: center; gap: 4px 8px;
@@ -2544,8 +2553,8 @@
   <div id="checkupTableScreen" style="display:none;">
     <div class="wrap">
       <button type="button" class="btn secondary small no-print" data-back-menu style="margin-bottom:10px;">← กลับหน้าบันทึก</button>
-      <div class="card no-print">
-        <h2 style="margin-top:0;">รายชื่อตรวจสุขภาพ</h2>
+      <div class="card no-print" id="cuTopCard">
+        <h2 style="margin-top:0;" id="cuTopTitle">รายชื่อตรวจสุขภาพ</h2>
         <!-- รอบ 31C (2026-09-28): แถบ "แพทย์ที่ออกตรวจวันนี้" — บนสุดของหน้านี้ เหนือช่องค้นหา
              เนื้อหาวาดทั้งหมดโดย renderDoctorsTodayBar() (ดู JS) — โหลดคู่ขนานกับรายชื่อ ไม่บล็อกกัน
              เซิร์ฟเวอร์เก่า (ไม่รู้จัก action 'doctors') -> ซ่อนทั้งแถบ (fallback เป็นช่องพิมพ์เดิมในกล่องแต่ละแถวแทน) -->
@@ -2577,7 +2586,7 @@
           <button type="button" class="btn" id="btnCuLoad">ดูรายชื่อ</button>
           <!-- รอบ 119ช (G1): ปุ่ม "📋 แบบตาราง" เดิมไม่มีคนใช้ ⇒ แทนด้วยรายชื่อส่งนรีเวช (ปุ่มพิมพ์ 2 ปุ่มข้างล่างยังวาด #cuTableWrap เองตอนพิมพ์) -->
         </div>
-        <div class="row" style="margin-top:6px;">
+        <div class="row cu-print-row" style="margin-top:6px;">
           <button type="button" class="btn secondary small no-print" id="btnCuPrint">🖨 ใบเซ็นรับผลตรวจ</button>
           <!-- รอบ 103: ปุ่มที่ 2 = พิมพ์แบบรายชื่อเก็บข้อมูล (#btnCuPrint คง id เดิม = ใบเซ็นรับผลตรวจ) -->
           <button type="button" class="btn secondary small no-print" id="btnCuPrintData">🖨 รายชื่อเก็บข้อมูล</button>
@@ -9050,20 +9059,10 @@ function onEditRecordClick(recordId, src) {
   var queuedEdit = saveQueueEditPendingFor_(recordId);
   if (queuedEdit) { showToast('รายการนี้กำลังบันทึกการแก้ไขอยู่'); return; }
   var rec = null;
-  // รอบ 75: กดชื่อจากหน้า "ติดตามผล" (src === 'pending') ⇒ ใช้ record ตัวที่ผู้ใช้เห็นในตารางก่อน (PENDING_RECORDS) · โมดัลแก้ไขเขียนทับทุกคอลัมน์
-  // จาก payload ⇒ ต้องเริ่มจากข้อมูลชุดเดียวกับที่ตารางโชว์ ไม่ใช่สำเนาอื่นที่อาจเก่า/ใหม่กว่า
-  if (src === 'pending') {
-    for (var pi = 0; pi < PENDING_RECORDS.length; pi++) {
-      if (PENDING_RECORDS[pi].recordId === recordId) { rec = PENDING_RECORDS[pi]; break; }
-    }
-  }
-  // รอบ 163 (O6): กด ✏ จากหน้า 📄 รายชื่อใบรับรองแพทย์ ⇒ ใช้แถวจากแคชของหน้านั้นก่อน (ชุดเดียวกับที่ตารางโชว์)
-  if (src === 'mc') {
-    var mcList = (typeof MC_CACHE === 'object' && MC_CACHE && MC_CACHE.records) || [];
-    for (var mi = 0; mi < mcList.length; mi++) {
-      if (mcList[mi].recordId === recordId) { rec = mcList[mi]; break; }
-    }
-  }
+  // รอบ 183: กดชื่อจากหน้า "ติดตามผล" (ทุกแท็บ) ⇒ ดึงแถวล่าสุดก่อนเปิด (edit เขียนทับทั้งแถว · หน้า 📮 เปิดค้างนาน)
+  if (src === 'pending' || src === 'sent') { openEditFromPendingFresh_(recordId, src); return; }
+  // รอบ 183: กดชื่อ/✏ จากหน้า 📄 รายชื่อใบรับรองแพทย์ ⇒ ดึงแถวล่าสุดก่อนเปิด (edit เขียนทับทั้งแถว · เครื่องอื่นอาจติ๊กไปแล้ว)
+  if (src === 'mc') { openEditFromMcFresh_(recordId); return; }
   // รอบ 165 (N7): กด ✏ แก้ไข จากการ์ดคนในกระดาน 📣 ส่งตรวจพิเศษ ⇒ ใช้แถวจาก SP_BOARD_RECORDS ก่อน (ชุดเดียวกับที่การ์ดโชว์)
   if (src === 'sp') {
     var spList = (typeof SP_BOARD_RECORDS !== 'undefined' && SP_BOARD_RECORDS) || [];
@@ -9108,28 +9107,83 @@ function onEditRecordClick(recordId, src) {
   openEditModalForRecord(rec);
 }
 
-// รอบ 165 (รีวิว M1): ✏ จากกระดาน 📣 ⇒ ยิง today ของวันบนกระดาน (allPoints) แล้วเปิดหน้าต่างแก้ไขด้วยแถวล่าสุด
+// รอบ 165 (รีวิว M1) · รอบ 183: แกนกลาง "ยิง today ของวันของแถว (allPoints) แล้วเปิดหน้าต่างแก้ไขด้วยแถวล่าสุด" (กระดาน 📣 + หน้า 📮)
+// hooks: screenId = หน้าที่กดมา (ออกจากหน้านั้นระหว่างรอ ⇒ ไม่เปิด เงียบ ๆ) · changed() ⇒ ข้อความ toast ถ้าแถวเปลี่ยนระหว่างรอ (ไม่เปิด) · gone(fresh) ⇒ true เมื่อถือว่าไม่มีแถวแล้ว · onGone()
 var SP_EDIT_FETCHING = false;
-function openEditFromSpFresh_(recordId) {
+function openEditFresh_(recordId, dateStr, hooks) {
   if (SP_EDIT_FETCHING) { showToast('กำลังโหลดรายการอื่นอยู่ — รอสักครู่'); return; } // กดซ้ำระหว่างรอ (รีวิว m1)
   SP_EDIT_FETCHING = true;
-  // รีวิว M1 (2026-12-08): ติ๊กสถานะการ์ดเดียวกันระหว่างรอ today ⇒ แถวที่ได้อาจเก่ากว่าติ๊กนั้น ⇒ ไม่เปิด (กันบันทึกแก้ไขลบติ๊ก)
-  var seqAtClick = SP_SAVE_SEQ[recordId] || 0;
-  var dateEl = qs('spBoardDate');
-  var dateStr = (dateEl && dateEl.value) || todayStr();
   showToast('กำลังโหลดข้อมูลล่าสุด…');
   apiCall('today', { staffKey: STATE.staffKey, point: STATE.point, date: dateStr, allPoints: true }, { timeoutMs: readTimeoutMs_() }).then(function (resp) {
     SP_EDIT_FETCHING = false;
-    if ((SP_SAVE_SEQ[recordId] || 0) !== seqAtClick) { showToast('สถานะเพิ่งเปลี่ยน — กด ✏ ใหม่อีกครั้ง'); return; }
-    if (!isListResp_(resp)) { showToast('โหลดข้อมูลล่าสุดไม่สำเร็จ — ลองกด ✏ ใหม่'); return; }
+    var scr = hooks.screenId ? qs(hooks.screenId) : null;
+    if (scr && scr.style.display === 'none') return;
+    var changedMsg = hooks.changed();
+    if (changedMsg) { showToast(changedMsg); return; }
+    if (!isListResp_(resp)) { showToast(hooks.failMsg); return; }
     var fresh = null;
     for (var i = 0; i < resp.records.length; i++) {
       if (resp.records[i].recordId === recordId) { fresh = resp.records[i]; break; }
     }
-    if (!fresh) { showToast('ไม่พบรายการนี้แล้ว (อาจถูกลบ) — กระดานจะโหลดใหม่'); loadSpBoard(); return; }
+    if (!fresh || hooks.gone(fresh)) { showToast(hooks.goneMsg); hooks.onGone(); return; }
     if (EDIT_MODAL.open) return; // ระหว่างรอ ผู้ใช้เปิดหน้าต่างแก้ไขอื่นไปแล้ว
     if (saveQueueEditPendingFor_(recordId)) { showToast('รายการนี้กำลังบันทึกการแก้ไขอยู่'); return; }
     openEditModalForRecord(fresh);
+  });
+}
+// รอบ 165 (รีวิว M1): ✏ จากกระดาน 📣 ⇒ แถวล่าสุดของวันบนกระดาน
+function openEditFromSpFresh_(recordId) {
+  // รีวิว M1 (2026-12-08): ติ๊กสถานะการ์ดเดียวกันระหว่างรอ today ⇒ แถวที่ได้อาจเก่ากว่าติ๊กนั้น ⇒ ไม่เปิด (กันบันทึกแก้ไขลบติ๊ก)
+  var seqAtClick = SP_SAVE_SEQ[recordId] || 0;
+  var dateEl = qs('spBoardDate');
+  openEditFresh_(recordId, (dateEl && dateEl.value) || todayStr(), {
+    screenId: 'spBoardScreen',
+    changed: function () { return ((SP_SAVE_SEQ[recordId] || 0) !== seqAtClick) ? 'สถานะเพิ่งเปลี่ยน — กด ✏ ใหม่อีกครั้ง' : ''; },
+    failMsg: 'โหลดข้อมูลล่าสุดไม่สำเร็จ — ลองกด ✏ ใหม่',
+    gone: function () { return false; },
+    goneMsg: 'ไม่พบรายการนี้แล้ว (อาจถูกลบ) — กระดานจะโหลดใหม่',
+    onGone: function () { loadSpBoard(); }
+  });
+}
+// รอบ 183: กดชื่อในหน้า 📮 — วันที่ที่ยิง = วันตรวจสุขภาพของแถว (rec.date / item.date) ไม่ใช่วันส่งออก/วันตรวจภายใน
+// PENDING_EDIT_SEQ_/PENDING_EDIT_BUSY_ = การบันทึกช่องทาง/โทรแจ้งของแถว (กันเปิดด้วยแถวที่เก่ากว่าการบันทึกนั้น)
+var PENDING_EDIT_SEQ_ = {};
+var PENDING_EDIT_BUSY_ = {};
+function pendingEditBusy_(recordId, delta) {
+  PENDING_EDIT_BUSY_[recordId] = (PENDING_EDIT_BUSY_[recordId] || 0) + delta;
+  PENDING_EDIT_SEQ_[recordId] = (PENDING_EDIT_SEQ_[recordId] || 0) + 1;
+}
+function openEditFromPendingFresh_(recordId, src) {
+  var list = (src === 'sent') ? SENT_ITEMS : PENDING_RECORDS;
+  var rec = null;
+  for (var i = 0; i < list.length; i++) {
+    if (list[i].recordId === recordId) { rec = list[i]; break; }
+  }
+  if (!rec) { showToast('ไม่พบรายการนี้ในหน้าจอ กรุณาโหลดหน้าติดตามผลใหม่'); return; }
+  if (PENDING_EDIT_BUSY_[recordId]) { showToast('รอบันทึกรายการนี้ให้เสร็จก่อน'); return; }
+  var seqAtClick = PENDING_EDIT_SEQ_[recordId] || 0;
+  openEditFresh_(recordId, rec.date, {
+    screenId: 'pendingScreen',
+    changed: function () { return ((PENDING_EDIT_SEQ_[recordId] || 0) !== seqAtClick) ? 'ข้อมูลเพิ่งเปลี่ยน — กดชื่อใหม่อีกครั้ง' : ''; },
+    failMsg: 'โหลดข้อมูลล่าสุดไม่สำเร็จ — ลองกดชื่อใหม่',
+    gone: function (fresh) { return fresh.status === 'ยกเลิก'; },
+    goneMsg: 'ไม่พบรายการนี้แล้ว (อาจถูกยกเลิก) — ตารางจะโหลดใหม่',
+    onGone: function () { loadPending(); }
+  });
+}
+// รอบ 183: หน้า 📄 — การบันทึกชื่อแพทย์ของแถว (mcSaveDoctor_) นับผ่าน pendingEditBusy_ ชุดเดียวกับหน้า 📮
+function openEditFromMcFresh_(recordId) {
+  var rec = mcFindRec_(recordId);
+  if (!rec) { showToast('ไม่พบรายการนี้ในหน้าจอ กรุณาโหลดรายชื่อใหม่'); return; }
+  if (PENDING_EDIT_BUSY_[recordId]) { showToast('รอบันทึกรายการนี้ให้เสร็จก่อน'); return; }
+  var seqAtClick = PENDING_EDIT_SEQ_[recordId] || 0;
+  openEditFresh_(recordId, rec.date || MC_CACHE.key, {
+    screenId: 'medCertListScreen',
+    changed: function () { return ((PENDING_EDIT_SEQ_[recordId] || 0) !== seqAtClick) ? 'ข้อมูลเพิ่งเปลี่ยน — กดใหม่อีกครั้ง' : ''; },
+    failMsg: 'โหลดข้อมูลล่าสุดไม่สำเร็จ — ลองกดใหม่อีกครั้ง',
+    gone: function (fresh) { return fresh.status === 'ยกเลิก'; },
+    goneMsg: 'ไม่พบรายการนี้แล้ว (อาจถูกยกเลิก) — รายชื่อจะโหลดใหม่',
+    onGone: function () { loadMedCertList_(false); }
   });
 }
 
@@ -12090,7 +12144,7 @@ function appendSpPeopleCards_(container, rows, tabId) {
     var isBack = (rec.specialBack || []).indexOf(effId) !== -1;
     // รอบ 26 (2026-09-22, เจ้าของสั่ง): BMD ที่ส่งตัวแล้ว แสดง "ส่งตัว HH:mm น." ต่อท้ายสถานะ (วันที่ด้วยถ้าไม่ใช่วันเดียวกับแถว)
     var bmdTimeText = (effId === 'bmd' && isSent) ? bmdSentTimeLabel(rec) : '';
-    // รอบ 29 (S7) W7 (ข้อ 7): ป้ายเล็กบอกชนิด — เฉพาะแท็บ mmg เท่านั้น (MMG/U/S Breast/MMG + U/S Breast)
+    // รอบ 29 (S7) W7 (ข้อ 7): ป้ายเล็กบอกชนิด — แท็บ mmg (MMG/U/S Breast/MMG + U/S Breast) และ vision3d (รอบ 182)
     // รอบ 35 (W3, 2026-09-30): โหมดแคป (ถอดแล้ว รอบ 98) ⇒ ป้ายมีรหัส DF ต่อท้าย · ออกจากโหมดแคปกลับเป็นป้ายสั้น
     // รอบ 82 (ก้อน A): แท็บ mmg เป็นโหมดแคปถาวร ⇒ ป้ายมีรหัส DF เสมอ · รอบ 98: ถอดปุ่มโหมดแคปแล้ว หน้านี้ยังเหมือนเดิม
     var typeTag = tabId === 'mmg' ? spBoardMmgTypeLabel_(rec, true) : (tabId === 'vision3d' ? spBoardEyeTypeLabel_(rec) : ''); // รอบ 182: + แท็บ EYE
@@ -12994,7 +13048,6 @@ function cuMissingDoctorLabels_(rows) {
    รอบ 179 (เจ้าของ 2026-12-19) — ผู้นับชุดตรวจรายวัน (#cuCounterBar) + กล่องสรุปแยกตามห้อง (.cu-sum)
    เคสครบ (cuCounterGapsOf_) ต้องตรงกับ setCounterGapsOf_ ฝั่ง สถิติบริการ.js เป๊ะ · รอบ 181: pickup ของแถบเตือน (cuWarnKindsOf_) ไม่นับ "นัดรับ" แล้วเหมือนกัน
    ========================================================================= */
-var CU_COUNTER_POINT_ = 'จุดนับชุดตรวจ';
 var CU_COUNTER_GAP_TEXT_ = {
   checkup: 'ไม่มีช่องทางผลตรวจสุขภาพ', pelvic: 'ไม่มีช่องทางผลตรวจภายใน', pickup: 'ยังไม่ระบุรับแล้ว/ไม่มารับ',
   appt: 'ไม่มีวันนัดรับ', doctor: 'ไม่มีชื่อแพทย์'
@@ -13052,30 +13105,29 @@ function renderCuCounterBar_(rows, dateStr) {
   if (CU_COUNTER_UNSUPPORTED_) { bar.innerHTML = ''; bar.removeAttribute('data-has'); bar.hidden = true; return; }
   var st = CU_COUNTER;
   var curPoint = STATE.point || '';
-  var isPoint = (curPoint === CU_COUNTER_POINT_);
   var same = (st.date === dateStr && st.point === curPoint);
   var h = '';
   if (same && st.status === 'fail') {
-    h = '<div class="cu-counter-line">ผู้นับชุดตรวจ : <span class="cu-counter-fail">โหลดไม่สำเร็จ</span> <button type="button" class="btn secondary small cu-counter-btn" data-cu-counter-retry="1">ลองใหม่</button></div>';
+    h = '<div class="cu-counter-line">นับชุดตรวจ : <span class="cu-counter-fail">โหลดไม่สำเร็จ</span> <button type="button" class="btn secondary small cu-counter-btn" data-cu-counter-retry="1">ลองใหม่</button></div>';
   } else if (!(same && st.status === 'ok') || rows === null) {
-    h = '<div class="cu-counter-line">ผู้นับชุดตรวจ : <span class="muted">กำลังโหลด…</span></div>';
+    h = '<div class="cu-counter-line">นับชุดตรวจ : <span class="muted">กำลังโหลด…</span></div>';
   } else {
-    var gaps = isPoint ? cuCounterGapList_(rows) : [];
-    var line = 'ผู้นับชุดตรวจ : ';
+    var gaps = cuCounterGapList_(rows);
+    var line = 'นับชุดตรวจ : ';
     var extra = '';
     if (st.name) {
-      line += '<b class="cu-counter-name">' + escHtml(st.name) + '</b>';
+      line += '✔ เรียบร้อย · <b class="cu-counter-name">' + escHtml(st.name) + '</b>';
       if (gaps.length) extra = '<div class="cu-counter-warn">⚠ มีข้อมูลขาดหลังลงชื่อ ' + gaps.length + ' ราย: ' + escHtml(cuCounterGapText_(gaps)) + '</div>';
-    } else if (isPoint && rows.length > 0 && dateStr <= todayStr()) {
+    } else if (rows.length > 0 && dateStr <= todayStr()) {
       var dis = (gaps.length > 0 || st.sending) ? ' disabled' : '';
-      line += '<button type="button" class="btn small cu-counter-btn cu-counter-sign" data-cu-counter-sign="1"' + dis + '>' + (gaps.length ? '' : '✔ ') + 'ตรวจข้อมูลแล้ว</button>';
+      line += '<button type="button" class="btn small cu-counter-btn cu-counter-sign" data-cu-counter-sign="1"' + dis + '>' + (gaps.length ? '' : '✔ ') + 'นับเรียบร้อย</button>';
       if (gaps.length) extra = '<div class="cu-counter-gap">ยังขาด ' + gaps.length + ' ราย: ' + escHtml(cuCounterGapText_(gaps)) + '</div>';
     } else {
       line += 'ยังไม่ลงชื่อ';
     }
     h = '<div class="cu-counter-line">' + line + '</div>' + extra;
-    if (isPoint && st.missing && st.missing.length) {
-      h += '<div class="cu-counter-miss">ไม่ได้ลงชื่อผู้นับชุดตรวจ : ' + st.missing.map(function (d) {
+    if (st.missing && st.missing.length) {
+      h += '<div class="cu-counter-miss">ยังไม่ได้ลงชื่อ : ' + st.missing.map(function (d) {
         return '<button type="button" class="btn secondary small cu-counter-day" data-cu-counter-day="' + escHtml(d) + '">' + escHtml(cuCounterDayLabel_(d)) + '</button>';
       }).join(' ') + '</div>';
     }
@@ -13086,19 +13138,17 @@ function renderCuCounterBar_(rows, dateStr) {
 }
 function loadCuCounter_(dateStr) {
   var curPoint = STATE.point || '';
-  var isPoint = (curPoint === CU_COUNTER_POINT_);
   var seq = ++CU_COUNTER.seq;
   CU_COUNTER.date = dateStr; CU_COUNTER.point = curPoint; CU_COUNTER.status = 'loading'; CU_COUNTER.name = ''; CU_COUNTER.missing = [];
   cuCounterRerender_();
-  var payload = { staffKey: STATE.staffKey, date: dateStr };
-  if (isPoint) payload.withMissing = true;
+  var payload = { staffKey: STATE.staffKey, date: dateStr, withMissing: true };
   return apiCall('setCounterGet', payload, { timeoutMs: readTimeoutMs_() }).then(function (resp) {
     if (seq !== CU_COUNTER.seq) return;
     if ((qs('cuDate').value || todayStr()) !== dateStr || (STATE.point || '') !== curPoint) return;
     if (resp && resp.status === 'ok' && resp.date === dateStr && typeof resp.name === 'string') {
       CU_COUNTER.status = 'ok';
       CU_COUNTER.name = resp.name;
-      CU_COUNTER.missing = (isPoint && Array.isArray(resp.missingDates)) ? resp.missingDates.filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }) : [];
+      CU_COUNTER.missing = Array.isArray(resp.missingDates) ? resp.missingDates.filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }) : [];
     } else if (resp && resp.status === 'error' && /ไม่รู้จัก action/.test(String(resp.message || ''))) {
       CU_COUNTER_UNSUPPORTED_ = true;
       CU_COUNTER.status = 'fail';
@@ -15809,6 +15859,10 @@ function setCuView(view) {
   if (listEl) listEl.hidden = (CU_VIEW !== 'list');
   if (gynEl) gynEl.hidden = (CU_VIEW !== 'gyn');
   // หัวใบของมุมมองตาราง/รายการ (#cuTableHeading) ไม่เกี่ยวกับใบรายชื่อส่งนรีเวช ⇒ ซ่อนเมื่ออยู่มุมมองนี้ (ใบพิมพ์มีเฉพาะตารางนรีเวช)
+  // รอบ 183: มุมมองนรีเวช ⇒ กล่องบนเป็นของนรีเวชล้วน (ซ่อนด้วย class + CSS · ไม่ตั้ง hidden ของ #doctorsTodayBar)
+  var topCard_ = qs('cuTopCard'), topTitle_ = qs('cuTopTitle');
+  if (topCard_ && topCard_.classList) topCard_.classList.toggle('cu-top-gyn', CU_VIEW === 'gyn');
+  if (topTitle_) topTitle_.textContent = (CU_VIEW === 'gyn') ? 'รายชื่อตรวจนรีเวช' : 'รายชื่อตรวจสุขภาพ';
   var cuHeadEl = qs('cuTableHeading');
   if (cuHeadEl) cuHeadEl.hidden = (CU_VIEW === 'gyn');
   var cuWarnEl_ = qs('cuWarnBar'); // รอบ 171: มุมมองนรีเวชไม่มีแถบเตือน
@@ -16344,10 +16398,10 @@ function mcRowHtml_(rec) {
   var id = String(rec.recordId || '');
   var name = String(rec.patientName || '').trim();
   var nameHtml = '';
-  if (name) nameHtml = escHtml(String(rec.patientPrefix || '') + name) + ' ';
-  else if (mcNeedsName_(rec)) nameHtml = '<span class="mc-badge" data-mc-noname="1">ยังไม่มีชื่อ</span>';
-  // รอบ 181 (เจ้าของ 2026-12-22): ✏ แก้ไข ทุกแถว (เดิมเฉพาะแถวยังไม่มีชื่อ) — หน้าต่างแก้ไขตัวเดียวกับหน้ายอดบริการ
-  nameHtml += '<button type="button" class="btn small no-print" data-mc-edit="' + escHtml(id) + '">✏ แก้ไข</button>';
+  if (!name && mcNeedsName_(rec)) nameHtml = '<span class="mc-badge" data-mc-noname="1">ยังไม่มีชื่อ</span>';
+  // รอบ 183: มีชื่อ ⇒ กดที่ชื่อเพื่อแก้ไข (แทนปุ่ม ✏ ของรอบ 181) · ไม่มีชื่อ ⇒ ปุ่ม ✏ แก้ไข เดิม — หน้าต่างแก้ไขตัวเดียวกับหน้ายอดบริการ
+  if (name) nameHtml = '<button type="button" class="pending-name-link" data-mc-edit="' + escHtml(id) + '">' + escHtml(String(rec.patientPrefix || '') + name) + '</button>';
+  else nameHtml += '<button type="button" class="btn small no-print" data-mc-edit="' + escHtml(id) + '">✏ แก้ไข</button>';
   var doctor = String(rec.doctorName || '');
   return '<tr data-mc-row="' + escHtml(id) + '">' +
     '<td>' + escHtml(rec.queue || '') + '</td>' +
@@ -16466,7 +16520,9 @@ function mcSaveDoctor_(input) {
   delete payload.pelvicSentDate; delete payload.pelvicResendList;
   input.__mcInflight = true;
   mcSetState_(input, 'กำลังบันทึก…', 'saving');
+  if (typeof pendingEditBusy_ === 'function') pendingEditBusy_(recordId, 1); // รอบ 183
   return apiCall('noteUpdate', payload).then(function (resp) {
+    if (typeof pendingEditBusy_ === 'function') pendingEditBusy_(recordId, -1);
     input.__mcInflight = false;
     if (resp && resp.status === 'ok') {
       var src = (resp.record && typeof resp.record === 'object') ? resp.record : resp;
@@ -18022,7 +18078,9 @@ function pendingSaveChannel_(key, newMethod, pickupDate, selEl, prev) {
       payload.pickupDate = pickupDate;
     }
   }
+  if (typeof pendingEditBusy_ === 'function') pendingEditBusy_(recordId, 1); // รอบ 183
   return apiCall('noteUpdate', payload).then(function (resp) {
+    if (typeof pendingEditBusy_ === 'function') pendingEditBusy_(recordId, -1);
     if (resp && resp.status === 'ok') {
       pendingApplyResp_(recordId, resp);
       delete PENDING_SELECTED[key]; // รอบ 169 (ผู้ตรวจ m4): ติ๊กของแถวอื่นคงไว้ (แถวที่ย้ายแท็บถูกตัดเองใน renderPendingTable)
@@ -18097,7 +18155,9 @@ function pendingFollowSend_(recordId, op, index, seen) {
     p.date = String((seen && seen.date) || '');
     p.staff = String((seen && seen.staff) || '');
   }
+  if (typeof pendingEditBusy_ === 'function') pendingEditBusy_(recordId, 1); // รอบ 183
   return apiCall('pickupFollow', p).then(function (resp) {
+    if (typeof pendingEditBusy_ === 'function') pendingEditBusy_(recordId, -1);
     delete PENDING_FOLLOW_BUSY_[recordId];
     if (resp && resp.status === 'ok' && resp.record) {
       pendingApplyResp_(recordId, resp);
@@ -18156,10 +18216,8 @@ function renderPendingTable() {
     var rowKey = pendingRowKey_(rec);
     var checked = PENDING_SELECTED[rowKey] ? ' checked' : '';
     var fullName = (rec.patientPrefix ? (String(rec.patientPrefix).trim() + ' ') : '') + (rec.patientName || '');
-    // รอบ 75: แท็บ pickup ชื่อ-สกุลเป็นปุ่มลิงก์ ⇒ เปิดหน้าต่างแก้ไขเดิม (onEditRecordClick) · ไม่ใช่ checkbox ไม่ไปติ๊กแถว · แท็บอื่นเป็นข้อความธรรมดา
-    var nameCell = (PENDING_KIND === 'pickup')
-      ? ('<button type="button" class="pending-name-link" data-pending-edit-id="' + escHtml(rec.recordId) + '">' + escHtml(fullName.trim() || rec.patientHn || '—') + '</button>')
-      : escHtml(fullName);
+    // รอบ 75/183: ชื่อ-สกุลเป็นปุ่มลิงก์ทุกแท็บ ⇒ เปิดหน้าต่างแก้ไข (ดึงแถวล่าสุดก่อน) · ไม่ใช่ checkbox ไม่ไปติ๊กแถว
+    var nameCell = '<button type="button" class="pending-name-link" data-pending-edit-id="' + escHtml(rec.recordId) + '">' + escHtml(fullName.trim() || rec.patientHn || '—') + '</button>';
     // รอบ 152: แท็บมะเร็งปากมดลูกแสดงวันตรวจภายใน · ต่างจากวันตรวจสุขภาพ ⇒ ต่อท้ายบรรทัดเล็ก
     var rowDate = pendingRowDate_(rec, PENDING_KIND);
     var dateCell = escHtml(formatThaiDateShort(rowDate));
@@ -18221,7 +18279,7 @@ function sentResultLabel_(it) {
   return 'ผลตรวจสุขภาพ' + (it && it.program ? (' · ' + programLabelForPrint(it.program)) : '');
 }
 
-// รอบ 147 (W4/W5/W6): ตารางแท็บ "ส่งออกแล้ว" — ดูอย่างเดียว (ไม่มี checkbox · ชื่อเป็นข้อความธรรมดา ไม่เปิดหน้าต่างแก้ไข) · วาดไม่เกิน SENT_ROW_CAP_ แถว
+// รอบ 147 (W4/W5/W6): ตารางแท็บ "ส่งออกแล้ว" — ไม่มี checkbox · รอบ 183: ชื่อเป็นลิงก์เปิดหน้าต่างแก้ไข · วาดไม่เกิน SENT_ROW_CAP_ แถว
 function renderSentTable_(wrap) {
   PENDING_SELECTED = {}; // W6: แท็บนี้ไม่มีการเลือก
   if (!SENT_LOADED) { // ยังไม่เคยโหลดสำเร็จ ⇒ ห้ามโชว์ตารางว่าง/0 ปลอม (ข้อความ error อยู่ที่ #pendingError)
@@ -18245,7 +18303,7 @@ function renderSentTable_(wrap) {
       '<td>' + escHtml(formatThaiDateShort(it.date)) + '</td>' +
       '<td>' + escHtml(it.queue || '—') + '</td>' +
       '<td>' + escHtml(it.hn || '') + '</td>' +
-      '<td class="pending-name">' + escHtml(fullName) + '</td>' +
+      '<td class="pending-name"><button type="button" class="pending-name-link" data-sent-edit-id="' + escHtml(it.recordId) + '">' + escHtml(fullName.trim() || it.hn || '—') + '</button></td>' +
       '<td>' + escHtml(sentResultLabel_(it)) + '</td>' +
       // รอบ 147b: item ไม่มีวันนัด ⇒ นัดรับวันที่ แสดง "นัดรับ" (ห้ามขึ้น "ยังไม่ระบุวัน" ซึ่งผิดข้อเท็จจริง)
       '<td>' + (it.method ? escHtml(it.method === DELIVERY_PICKUP_APPOINTMENT ? 'นัดรับ' : shortDeliveryLabel(it.method)) : 'ยังไม่ระบุช่องทาง') + '</td>' +
@@ -18254,6 +18312,9 @@ function renderSentTable_(wrap) {
   html += '</tbody></table></div>';
   if (total > SENT_ROW_CAP_) html += '<p class="muted">แสดง ' + SENT_ROW_CAP_ + ' จาก ' + total + ' รายการ — เลือกเดือนหรือค้นหาเพื่อดูส่วนที่เหลือ</p>';
   wrap.innerHTML = html;
+  wrap.querySelectorAll('.pending-name-link').forEach(function (b) {
+    b.addEventListener('click', function () { onEditRecordClick(b.getAttribute('data-sent-edit-id'), 'sent'); });
+  });
 }
 
 // รอบ 147 (W3): โหลดรายการส่งออกแล้ว (action sentList · อ่านอย่างเดียว) — กติกาเดียวกับ pending รอบ 72: เคยโหลดสำเร็จ ⇒ คงของเดิม + ⚠ ·
@@ -18319,7 +18380,7 @@ function loadPendingRun_(isRetry) {
     if (isListResp_(resp)) {
       PENDING_LOADED = true;
       PENDING_RECORDS = resp.records;
-      PENDING_SELECTED = {};
+      // รอบ 183: ไม่ล้างติ๊กทั้งชุด — renderPendingTable ตัดติ๊กของแถวที่ไม่อยู่ในชุดที่แสดงแล้วเอง
       renderPendingTable(); // รอบ 75: วาดตัวเลขบนแท็บ + chip + ตาราง (กล่องสรุปถอดออกจากจอแล้ว)
     } else {
       // เซิร์ฟเวอร์ตอบ error / ไม่รู้จัก action (ยังไม่ deploy) / ตอบ ok แต่ไม่มี records (เช่น "API is running") -> แสดง error บนจอ ห้าม crash/โชว์เลข 0 ปลอม ๆ
@@ -21891,7 +21952,7 @@ function showScreen(name) {
   if (name === 'today') { resetTodayQGroup_(); todayViewCheckDayRollover_(); loadTodayScreen_(); if (typeof qcOnViewChange_ === 'function') qcOnViewChange_(); } // รอบ 74: คงวันที่ที่เลือกไว้เดิมเมื่อออกแล้วกลับมา (TODAY_VIEW_DATE ไม่ถูกรีเซ็ต) · รอบ 91: แผงปิดยอดคิว M (ถ้าเปิดค้าง) โหลดใหม่
   if (name === 'report' && typeof resetReportDayGroup_ === 'function') resetReportDayGroup_(); // รอบ 120 (R3): เปิดหน้ารายงานเริ่มที่ "ทั้งหมด" เสมอ
   if (name === 'checkupTable') { ensureCuDateDefault(); if (CU_OPEN_GYN_) { CU_OPEN_GYN_ = false; openGynView_(); } else loadCheckupTable('list'); } // รอบ 8 (B7) · รอบ 173: ปุ่ม 🌸 เปิดมุมมองนรีเวชตรง ๆ
-  if (name === 'pending') { ensurePendingDateDefault(); loadPending(); } // รอบ 28 (W8)
+  if (name === 'pending') { PENDING_SELECTED = {}; if (PENDING_LOADED) renderPendingTable(); ensurePendingDateDefault(); loadPending(); } // รอบ 183: เปิดหน้าใหม่ ⇒ เริ่มติ๊กใหม่ (กันบันทึกคนที่ติ๊กค้างจากครั้งก่อน) · // รอบ 28 (W8)
   if (name === 'medCertList' && typeof mcOnShow_ === 'function') mcOnShow_(); // รอบ 163
   if (name === 'appt' && typeof apptOnShow_ === 'function') apptOnShow_(); // รอบ 87 (D10) · รอบ 88: + เลือกวัน + โหลดรายชื่อของวันที่เลือก
   if (name === 'spBoard') { // รอบ 9 (ก้อน A)
@@ -22813,7 +22874,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // เจ้าของสั่ง 2026-09-15: "แบบตาราง/แบบการ์ด กดดูได้เลย แยกอิสระจากกัน" ⇒ ผ่าน showCuView() ทั้งคู่
   // (โหลดเองถ้ายังไม่มีข้อมูลของวันนี้ / สลับเฉย ๆ ถ้ามีแล้ว) — ส่วน "ดูรายชื่อ" เป็นปุ่ม "โหลด/รีเฟรช" ยิงใหม่เสมอ ไม่ใช้แคช
-  qs('btnCuLoad').addEventListener('click', function () { if (CU_VIEW === 'gyn') loadGynList(); else loadCheckupTable('list'); }); // รอบ 8 (B7) · รอบ 181: อยู่รายชื่อตรวจนรีเวช ⇒ โหลดรายชื่อนรีเวชใหม่ ไม่สลับไปตรวจสุขภาพ
+  qs('btnCuLoad').addEventListener('click', function () {
+    if (CU_VIEW === 'gyn') { var hnSearchEl = qs('cuHnSearch'); if (hnSearchEl) hnSearchEl.value = ''; loadGynList(); } // รอบ 183: กดปุ่ม ⇒ ล้างคำค้น แสดงทุกเคส
+    else loadCheckupTable('list');
+  }); // รอบ 8 (B7) · รอบ 181: อยู่รายชื่อตรวจนรีเวช ⇒ โหลดรายชื่อนรีเวชใหม่ ไม่สลับไปตรวจสุขภาพ
   if (typeof mcInit_ === 'function') mcInit_(); // รอบ 163: ผูกหน้า 📄 รายชื่อใบรับรองแพทย์
   if (typeof gynDueInit_ === 'function') gynDueInit_(); // รอบ 158: ฟัง HN/ชื่อ + ปุ่มของแถบนัดตรวจภายใน
   // รอบ 119ช: เปลี่ยนวันระหว่างอยู่มุมมองรายชื่อส่งนรีเวช ⇒ โหลดใหม่ (มุมมองอื่นยังต้องกด "ดูรายชื่อ" เหมือนเดิม)
