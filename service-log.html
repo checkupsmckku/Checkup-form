@@ -495,6 +495,7 @@
   .sup-opd-grid .sum-n { min-width: 3ch; }
   .sup-opd-grid .sum-name { overflow-wrap: normal; word-break: normal; } /* รอบ 179 (L): ห้ามตัดกลางคำ (ทับ overflow-wrap:anywhere ของ .sum-grid เฉพาะการ์ด SUP OPD) */
   .sup-opd-grid .nw { white-space: nowrap; }
+  .sup-opd-grid .sum-gyncase { grid-column: 1 / -1; text-align: right; font-weight: 700; } /* รอบ 190: (เคสตรวจภายใน + N) ใต้แถวไม่มีหัตถการ */
   @media print { .sum-breakdown { border-top-color: #999; } }
   #todaySummaryBar { font-size: 16px; } /* รอบ 118 (เจ้าของ 2026-11-09 "ตัวเล็กดูยาก"): แถบสรุปรายการรายวันเท่าการ์ด SUP OPD · .summary-bar ใบอื่นคง 14px */
 
@@ -2468,6 +2469,7 @@
       </div>
       <!-- รอบ 72: ข้อความตั้งต้นใช้ขีด ไม่ใช่ 0 — โหลดครั้งแรกไม่สำเร็จ แถบนี้ไม่ถูกเขียนทับ ⇒ "0 คน" จะดูเหมือนยอดจริง -->
       <div class="summary-bar" id="todaySummaryBar">วันนี้ให้บริการ — ราย · ยอดเงินรวม — บาท</div>
+      <div id="gynCaseNote" role="status" hidden></div>
 
       <!-- รอบ 88 (E6): การ์ด ⏳ (#preCard) ย้ายไปหน้า #apptScreen แล้ว — หน้านี้ดูได้ถึงวันนี้เท่านั้น -->
 
@@ -8014,6 +8016,7 @@ function onSaveQueueGynArrive_(id) {
       saveQueueCollapse_();
       renderSaveQueuePanel_();
       showToast('บันทึกว่ามาตรวจภายในแล้ว');
+      if (typeof gynCaseStale_ === 'function') gynCaseStale_(); // รอบ 190
       if (typeof GYN_DUE_ !== 'undefined' && GYN_DUE_.date === due.gynDate && Array.isArray(GYN_DUE_.rows)) {
         GYN_DUE_.rows.forEach(function (r) { if (r.recordId === due.recordId) r.gynArrived = saved; });
         if (typeof gynDueRender_ === 'function') gynDueRender_();
@@ -8780,10 +8783,12 @@ function computeTodayStats_(records) {
 // รอบ 60 ข้อ 5.2: สรุป SUP OPD (Nursing productivity) — ฟังก์ชันล้วน เทสต์เรียกตรงได้ · นับเป็น "คน" (1 แถวไม่ยกเลิก = 1 คน) ยกเว้นวัคซีนนับเข็ม
 // ⚠ "นิยาม" ของแต่ละแถวอยู่ที่นี่ (ในโค้ด/คอมเมนต์) เท่านั้น — ห้ามขึ้นจอ (เจ้าของย้ำ) บนจอมีแค่ ป้าย ตัวเลข หน่วย
 // dateStr ใช้ตัดสินแถว "PAP วันอาทิตย์" (แสดง/นับเฉพาะเมื่อ dateStr เป็นวันอาทิตย์) — parse เป็น UTC ล้วน ไม่พึ่ง timezone เครื่อง
-function computeSupOpd_(records, dateStr) {
+// รอบ 190 (เจ้าของ 2026-12-28): คนที่มาตรวจภายในวันอื่น (กด "มาแล้ว") นับในวันที่มา: ผู้รับบริการ +n · SUP OPD "ไม่มีหัตถการ" +n · ⚠ ไม่นับเป็นใบรับรองแพทย์ (เจ้าของแก้ 2026-12-28) · เงิน 0 · ไม่มีคิว/ไม่มีแถว
+function computeSupOpd_(records, dateStr, gynCases) {
   var st = computeTodayStats_(records);
+  if (gynCases > 0) st.totalPeople += gynCases;
   // รอบ 91: + แถวฟังผล Lab ที่ยังไม่ถูกนับจากตรวจสุขภาพ/มี Lab/วัคซีนเดี่ยว (เจ้าของยืนยัน 2026-10-20: สูตรเดิมถูกแล้ว เพิ่มเฉพาะส่วนนี้)
-  var r = { withProc: st.cntCheckup + st.cntMedLab + st.cntVaccineProc + st.cntLabFollowupExtra, noProc: st.cntMedGen,
+  var r = { withProc: st.cntCheckup + st.cntMedLab + st.cntVaccineProc + st.cntLabFollowupExtra, noProc: st.cntMedGen + (gynCases > 0 ? gynCases : 0),
     totalPeople: st.totalPeople, cntCheckup: st.cntCheckup, medCertAll: st.cntMedGen + (st.cntMedLabBar !== undefined ? st.cntMedLabBar : st.cntMedLabAny), // รอบ 144 (S1/S2): แถวแสดงผลเพิ่ม ไม่บวกเข้า total
     vaccineShots: 0, bmd: 0, mmgUs: 0, ent: 0, entAudio: 0, vision: 0, ekg: 0, usAbdomen: 0, inbody: 0, eyeTest: 0, ppd: 0, pap: 0, abroad: 0, ct: 0, isSunday: false, total: 0 };
   var m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})/.exec(String(dateStr || ''));
@@ -8820,10 +8825,10 @@ function computeSupOpd_(records, dateStr) {
 // รอบ 60 ข้อ 5.2: การ์ด "สรุป SUP OPD" แทนการ์ด "สรุปส่งตรวจพิเศษวันนี้" — แต่ละแถวบนจอ = ป้าย + ตัวเลข + หน่วย เท่านั้น
 // ตัวเลข/ข้อความคงที่ล้วน ไม่มีข้อมูลผู้ใช้ ⇒ innerHTML ได้
 var SUP_EYE_LABEL_ = 'ตรวจสายตา (Visual Acuity) / ตาบอดสี / สายตา 3 มิติ';
-function renderSupOpdSummary(records, dateStr) {
+function renderSupOpdSummary(records, dateStr, gynCases) {
   var body = qs('specialTodaySummaryBody');
   if (!body) return;
-  var r = computeSupOpd_(records, dateStr || todayStr()); // รอบ 74: แถว PAP วันอาทิตย์ตัดสินตามวันที่ดูอยู่
+  var r = computeSupOpd_(records, dateStr || todayStr(), gynCases); // รอบ 74: แถว PAP วันอาทิตย์ตัดสินตามวันที่ดูอยู่
   // รอบ 144 (S1/S4): ลำดับแถวตามเจ้าของสั่ง · แถว 1/ตรวจสุขภาพ/ใบรับรองแพทย์รวม เป็นการแสดงผลเพิ่ม (ไม่บวกเข้า "ยอดรวมหัตถการ")
   var rows = [
     ['รวมยอดผู้รับบริการ', r.totalPeople, 'ราย', 1], ['มีหัตถการ', r.withProc, 'ราย', 1], ['ไม่มีหัตถการ', r.noProc, 'ราย', 1], ['ยอดรวมหัตถการ', r.total, 'ราย', 1], null,
@@ -8843,7 +8848,8 @@ function renderSupOpdSummary(records, dateStr) {
     var cls = x[3] ? ' sum-strong' : '';
     // รอบ 179 (L): ป้ายตรวจสายตา ⇒ ขึ้นบรรทัดใหม่ก่อน "สายตา 3 มิติ" · ทุกช่วงคำ nowrap ไม่ตัดกลางคำ · textContent หลังยุบช่องว่างเท่าเดิม
     var nameHtml = (x[0] === SUP_EYE_LABEL_) ? '<span class="nw">ตรวจสายตา (Visual Acuity)</span> / <span class="nw">ตาบอดสี /</span> <br><span class="nw">สายตา 3 มิติ</span>' : x[0];
-    return '<span class="sum-name' + cls + '">' + nameHtml + '</span><span class="sum-n' + cls + '">' + x[1] + '</span><span class="sum-u' + cls + '">' + x[2] + '</span>';
+    return '<span class="sum-name' + cls + '">' + nameHtml + '</span><span class="sum-n' + cls + '">' + x[1] + '</span><span class="sum-u' + cls + '">' + x[2] + '</span>' +
+      (gynCases > 0 && x[0] === 'ไม่มีหัตถการ' ? '<span class="sum-gyncase">(เคสตรวจภายใน + ' + gynCases + ')</span>' : '');
   }).join('') + '</div>';
 }
 
@@ -8993,9 +8999,13 @@ function drawTodayList_(records, dateStr) {
   if (titleEl) titleEl.textContent = (dateStr === todayStr()) ? 'ยอดบริการประจำวัน' : ('ยอดบริการวันที่ ' + formatThaiDateShort(dateStr));
   var noteEl = qs('todaySupNote');
   if (noteEl) noteEl.textContent = 'นับจากรายการทุกจุด ' + dayWord + '';
-  renderSupOpdSummary(records, dateStr);
+  var gynCases = gynCaseCount_(dateStr); // รอบ 190
+  gynCaseNote_(dateStr);
+  renderSupOpdSummary(records, dateStr, gynCases);
   // รอบ 60 ข้อ 5.1: วาดแถบสรุปก่อน return (เดิมไม่มีรายการ ⇒ return ก่อนถึงโค้ดแถบ ⇒ แถบค้างค่าเก่า/ข้อความตั้งต้น) — ไม่มีรายการ ⇒ 0 ทุกหมวด
-  renderTodaySummaryBar_(computeTodayStats_(records));
+  var st = computeTodayStats_(records);
+  st.totalPeople += gynCases; // รอบ 190: หัวแถบเท่ากับ SUP OPD · หมวดใบรับรองไม่เปลี่ยน
+  renderTodaySummaryBar_(st);
   var wrap = qs('todayList');
   wrap.innerHTML = '';
   if (!records || records.length === 0) {
@@ -9198,15 +9208,70 @@ var TODAY_LOAD_SEQ = 0;
 // ต้องรีเฟรชของจริงเพราะเช็คซ้ำ/คำแนะนำคิวอ่านจากตัวแปรนี้ — เพิ่ม: ถ้ากำลังดูวันอื่นอยู่และหน้านี้เปิดอยู่ ⇒ โหลดวันที่ดูอยู่คู่กันด้วย (เช่น ยกเลิกแล้วแถวต้องขึ้นสถานะยกเลิก)
 function loadToday() {
   loadTodayRun_(false);
+  if (typeof gynCaseReload_ === 'function') gynCaseReload_(); // รอบ 190: ทุกครั้งที่โหลดรายการใหม่ (เปิดหน้า · หลังบันทึก · ข้ามเที่ยงคืน)
   if (!isViewingToday_() && isTodayScreenVisible_()) loadTodayViewRun_(false);
   // รอบ 81 (W6): PRE_TODAY (เตือนในฟอร์มปกติ) โหลดคู่ขนานกัน ไม่บล็อกการโหลดรายการ · ล้มเงียบ (รอบ 88: การ์ด ⏳ ย้ายไป #apptScreen — โหลดจาก apptOnShow_/onApptClick_)
   if (typeof loadPreToday_ === 'function') loadPreToday_();
+}
+/* รอบ 190: เคสตรวจภายในของวันที่ดูอยู่ = แถว gynList ที่ otherDay + กด "มาแล้ว" ของวันนั้น (เก็บแค่จำนวน ไม่เก็บชื่อ/HN)
+   ไม่นับวันอาทิตย์ (ทั้งวันที่มา และแถวที่ตรวจสุขภาพวันอาทิตย์ — ไม่มีเคสข้ามวัน) · สถิติรายเดือนไม่นับ (เจ้าของสั่ง)
+   โหลดไม่สำเร็จ ⇒ ต้องมีข้อความบนจอ ห้ามโชว์ยอดที่ขาดเงียบ ๆ */
+var GYN_CASE_ = { date: '', n: null, state: '', seq: 0 };
+function gynCaseViewDate_() { return isViewingToday_() ? todayStr() : TODAY_VIEW_DATE; }
+function gynCaseReload_() { if (isTodayScreenVisible_()) gynCaseLoad_(gynCaseViewDate_(), false); } // หน้าไม่ได้เปิดอยู่ ⇒ ไม่ยิง (เปิดหน้าแล้วโหลดเอง)
+function gynCaseCount_(dateStr) { return (GYN_CASE_.date === dateStr && GYN_CASE_.n) || 0; }
+function gynCaseNote_(dateStr) {
+  var el = qs('gynCaseNote');
+  if (!el) return;
+  var mine = GYN_CASE_.date === dateStr, noNum = GYN_CASE_.n === null;
+  var msg = !mine ? (isSundayYmd_(dateStr) || dateStr > todayStr() ? '' : 'ยอดยังไม่รวมเคสตรวจภายใน') : GYN_CASE_.state === 'error'
+    ? (noNum ? '⚠ ยอดนี้ยังไม่รวมเคสตรวจภายใน (โหลดไม่สำเร็จ)' : '⚠ จำนวนเคสตรวจภายในอาจไม่ล่าสุด (โหลดไม่สำเร็จ)')
+    : (GYN_CASE_.state === 'loading' && noNum ? 'กำลังโหลดเคสตรวจภายใน — ยอดยังไม่รวม' : '');
+  el.className = mine && GYN_CASE_.state === 'error' ? 'warning-box' : 'muted';
+  el.textContent = msg;
+  el.hidden = !msg;
+  if (!msg || !mine || GYN_CASE_.state !== 'error') return;
+  var b = document.createElement('button');
+  b.type = 'button'; b.className = 'btn small secondary no-print'; b.style.cssText = 'min-height:44px;margin-left:8px;'; b.textContent = 'ลองใหม่';
+  b.addEventListener('click', function () { gynCaseLoad_(dateStr, false); });
+  el.appendChild(b);
+}
+// วาดยอดใหม่เฉพาะเมื่อรายการของวันที่ดูอยู่โหลดแล้ว (ไม่งั้นจะวาด 0 ทับสถานะกำลังโหลด/กล่องโหลดไม่สำเร็จ)
+function gynCaseRedraw_() {
+  var c = isViewingToday_() ? TODAY_CACHE : TODAY_VIEW_CACHE;
+  if (c.records && c.key === STATE.point + '|' + gynCaseViewDate_()) redrawTodayCurrent_();
+  else gynCaseNote_(gynCaseViewDate_());
+}
+function gynCaseLoad_(dateStr, isRetry) {
+  var seq = ++GYN_CASE_.seq;
+  if (GYN_CASE_.date !== dateStr) { GYN_CASE_.date = dateStr; GYN_CASE_.n = null; }
+  if (isSundayYmd_(dateStr) || dateStr > todayStr()) { GYN_CASE_.n = 0; GYN_CASE_.state = 'ok'; gynCaseNote_(dateStr); return; }
+  if (!isRetry) GYN_CASE_.state = 'loading';
+  gynCaseNote_(dateStr);
+  apiCall('gynList', { staffKey: STATE.staffKey, date: dateStr }, { timeoutMs: readTimeoutMs_() }).then(function (resp) {
+    if (seq !== GYN_CASE_.seq) return; // เปลี่ยนวัน/โหลดใหม่ไปแล้ว ⇒ ทิ้ง
+    if (resp && resp.status === 'ok' && Array.isArray(resp.rows)) {
+      GYN_CASE_.n = resp.rows.filter(function (r) { return r && r.otherDay === true && r.gynArrived === dateStr && !isSundayYmd_(r.serviceDate); }).length;
+      GYN_CASE_.state = 'ok';
+    } else {
+      GYN_CASE_.state = 'error';
+      if (!isRetry) setTimeout(function () { if (seq === GYN_CASE_.seq) gynCaseLoad_(dateStr, true); }, READ_RETRY_DELAY_MS);
+    }
+    gynCaseRedraw_();
+  });
+}
+// กด/ยกเลิก "มาแล้ว" สำเร็จ (ทั้ง 3 ปุ่ม) ⇒ ทิ้งจำนวนเดิม · เปิดหน้ายอดบริการอยู่ ⇒ โหลดใหม่เลย
+function gynCaseStale_() {
+  GYN_CASE_.seq++; GYN_CASE_.date = ''; GYN_CASE_.n = null; GYN_CASE_.state = '';
+  if (!isTodayScreenVisible_()) return;
+  gynCaseReload_();
+  gynCaseRedraw_(); // ไม่ให้เลขเก่าค้างคู่กับข้อความกำลังโหลด
 }
 // รอบ 74: ทางเข้าของหน้า "รายการวันนี้" (เปิดหน้า/เปลี่ยนวัน/กดปุ่มวันนี้) — ดูวันนี้ ⇒ loadToday() เดิมทุกประการ · ดูวันอื่น ⇒ โหลดเฉพาะวันที่ดู
 function loadTodayScreen_() {
   if (typeof applyFutureViewState_ === 'function') applyFutureViewState_(); // รอบ 81 (W3): วันอนาคต ⇒ ซ่อน SUP OPD/แถบสรุป/รายการ
   if (isViewingToday_()) loadToday(); // รวม preList ของวันนี้แล้ว (loadToday → loadPreToday_)
-  else loadTodayViewRun_(false);
+  else { loadTodayViewRun_(false); gynCaseReload_(); }
 }
 // สถานะว่างระหว่างรอโหลดวันใหม่ (ยังไม่มีแคชของวันนั้น) — ห้ามปล่อยแถบสรุป/รายการของวันก่อนหน้าค้างอยู่ใต้ป้ายวันใหม่
 function resetTodayDisplayLoading_(dateStr) {
@@ -9762,6 +9827,7 @@ function onGynDueArrive_(recordId) {
         if (CU_VIEW === 'gyn' && GYN_ROWS_READY_ && typeof renderGynArrivedBox_ === 'function') renderGynArrivedBox_();
       }
       showToast(saved === dateAtClick ? 'บันทึกว่ามาแล้ว' : 'ยกเลิกมาแล้ว');
+      if (typeof gynCaseStale_ === 'function') gynCaseStale_(); // รอบ 190
     } else if (!resp || resp.message !== NEED_POINT_STAFF_MSG_) { // ด่าน signin ของ apiCall โชว์ toast เองแล้ว
       showToast((resp && resp.message) ? String(resp.message) : 'บันทึกไม่สำเร็จ — ลองใหม่');
     }
@@ -16884,6 +16950,7 @@ function onGynArrivedClick_(recordId) {
   apiCall('gynArrived', { staffKey: STATE.staffKey, recordId: recordId, date: dateAtClick, arrived: want, staffName: STATE.staffName }).then(function (resp) {
     delete GYN_ARRIVED_BUSY_[recordId];
     if (resp && resp.status === 'ok') {
+      if (typeof gynCaseStale_ === 'function') gynCaseStale_(); // รอบ 190
       if (GYN_SHOWN_DATE === dateAtClick) {
         gynArrivedRows_().forEach(function (r) { if (r.recordId === recordId) r.gynArrived = (typeof resp.gynArrived === 'string') ? resp.gynArrived : (want ? dateAtClick : ''); });
       }
@@ -18012,13 +18079,14 @@ function updatePendingSelectedCount() {
   el.textContent = 'เลือก ' + Object.keys(PENDING_SELECTED).length + (PENDING_KIND === 'lab' ? ' รายการ' : ' ราย'); // รอบ 75 · รอบ 119ง: แท็บ lab หน่วย "รายการ": อยู่ในแถบล่าง "เลือก N ราย · ป้ายวันที่ [วันที่] [ปุ่ม]"
 }
 
+var PENDING_BULK_SAVING_ = false; // รอบ 189: กำลังบันทึกชุด ⇒ ปุ่มปิดจนถึง finish() แม้ตารางถูกวาดใหม่/ติ๊กเพิ่ม/สลับแท็บ
 function updatePendingBulkButton() {
   var btn = qs('btnPendingBulkSave');
   if (!btn) return;
   var n = Object.keys(PENDING_SELECTED).length;
   var dateEl = qs('pendingSentDate');
   var hasDate = !!(dateEl && dateEl.value);
-  btn.disabled = (n === 0 || !hasDate);
+  btn.disabled = (PENDING_BULK_SAVING_ || n === 0 || !hasDate);
   // รอบ 73: ชนิด pickup = ป้ายวันที่/ปุ่มเป็น "รับผล" · ชนิดอื่นข้อความเดิมเป๊ะ (ฟังก์ชันนี้ถูกเรียกทุกครั้งที่วาดตาราง/สลับชนิด จึงซิงก์ป้ายให้เอง)
   var isPickup = (PENDING_KIND === 'pickup');
   var lbl = qs('pendingSentDateLabel');
@@ -18526,6 +18594,7 @@ function chunkArray_(arr, size) {
 // ถ้าชุดไหนตอบ error ⇒ หยุดทันที ไม่ยิงชุดถัดไป แต่แถวที่อัปเดตสำเร็จไปแล้วก่อนหน้ายังถูกตัดออกจากรายการเหมือนเดิม
 // (ไม่ roll back) แล้วโชว์ error พร้อมจำนวนที่บันทึกสำเร็จไปแล้วก่อนหยุด
 function onPendingBulkSave() {
+  if (PENDING_BULK_SAVING_) return; // รอบ 189
   if (PENDING_KIND === 'sent') return; // รอบ 147 (W6): แท็บส่งออกแล้วดูอย่างเดียว
   var ids = Object.keys(PENDING_SELECTED);
   var dateEl = qs('pendingSentDate');
@@ -18539,6 +18608,7 @@ function onPendingBulkSave() {
   if (!window.confirm(confirmMsg)) return;
 
   var btn = qs('btnPendingBulkSave');
+  PENDING_BULK_SAVING_ = true;
   if (btn) btn.disabled = true; // ระหว่างรอทุกชุดตอบ ปุ่ม disabled กันกดซ้ำ
 
   var kind = PENDING_KIND; // จับค่าไว้ตอนเริ่ม กันผู้ใช้สลับชนิดกลางทางแล้ว payload ชุดถัดไปใช้ชนิดผิด
@@ -18604,8 +18674,8 @@ function onPendingBulkSave() {
     }
   }
   function finish(errorMessage) {
+    PENDING_BULK_SAVING_ = false;
     clearProgress();
-    if (btn) btn.disabled = false;
     updatePendingBulkButton();
     showSkippedBox();
     if (errorMessage) {
@@ -18643,6 +18713,9 @@ function onPendingBulkSave() {
       if (chunks.length > 1) setProgress('กำลังบันทึก ' + doneCount + '/' + ids.length + ' ' + unit);
       applyChunkResult(updated);
       runChunk(i + 1); // ทีละชุดตามลำดับ — ยิงชุดถัดไปหลังชุดนี้ตอบสำเร็จแล้วเท่านั้น ห้ามยิงพร้อมกัน
+    }).catch(function (err) { // รอบ 189: โค้ดหน้าเว็บพังกลางทาง ⇒ ต้องปลดธง ไม่งั้นปุ่มปิดค้าง
+      if (PENDING_BULK_SAVING_) finish((err && err.message) || 'หน้าเว็บขัดข้อง');
+      else throw err;
     });
   }
   runChunk(0);
